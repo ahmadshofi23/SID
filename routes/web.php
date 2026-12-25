@@ -717,6 +717,16 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:jenis_surat.lihat')->name('jenis-surat.index');
         Route::post('pratinjau', [LetterTypeController::class, 'preview'])
             ->middleware('izin:jenis_surat.kelola')->name('jenis-surat.preview');
+        /*
+         * Jenis surat di luar katalog — NFR-MNT-05.
+         *
+         * Didaftarkan SEBELUM `{id}/ubah` agar `tambah` tidak pernah
+         * ditafsirkan sebagai id jenis surat.
+         */
+        Route::get('tambah', [LetterTypeController::class, 'create'])
+            ->middleware('izin:jenis_surat.kelola')->name('jenis-surat.create');
+        Route::post('/', [LetterTypeController::class, 'store'])
+            ->middleware('izin:jenis_surat.kelola')->name('jenis-surat.store');
         Route::get('{id}/ubah', [LetterTypeController::class, 'edit'])
             ->middleware('izin:jenis_surat.kelola')->name('jenis-surat.edit');
         Route::put('{id}', [LetterTypeController::class, 'update'])

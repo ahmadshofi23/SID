@@ -2,10 +2,11 @@
 import { ref, computed } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
 import {
-    Pencil, TriangleAlert, MapPinned, Globe, Hash, Search,
+    Pencil, TriangleAlert, MapPinned, Globe, Hash, Search, Plus,
 } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppAlert from '@/Components/AppAlert.vue'
+import AppButton from '@/Components/AppButton.vue'
 import TextField from '@/Components/TextField.vue'
 import { usePageData } from '@/composables/usePage'
 
@@ -57,12 +58,23 @@ function toggle(row: TypeRow): void {
     <Head title="Jenis Surat" />
 
     <AppLayout>
-        <header class="mb-5">
-            <h1 class="text-2xl font-semibold">Jenis Surat</h1>
-            <p class="mt-1 text-sm text-content-secondary">
-                {{ counts.active }} dari {{ counts.total }} jenis surat aktif.
-                Aktifkan yang dipakai desa Anda.
-            </p>
+        <header class="mb-5 flex flex-wrap items-start justify-between gap-3">
+            <div>
+                <h1 class="text-2xl font-semibold">Jenis Surat</h1>
+                <p class="mt-1 text-sm text-content-secondary">
+                    {{ counts.active }} dari {{ counts.total }} jenis surat aktif.
+                    Aktifkan yang dipakai desa Anda.
+                </p>
+            </div>
+
+            <!-- Tombol tambah diletakkan SETELAH jumlah aktif/total, bukan di
+                 atasnya: jenis yang dicari petugas hampir selalu sudah ada
+                 dalam daftar dengan status Nonaktif, dan mengaktifkannya jauh
+                 lebih murah daripada menyusun template dari nol. -->
+            <AppButton v-if="can('jenis_surat.kelola')" href="/jenis-surat/tambah">
+                <Plus class="size-4" aria-hidden="true" />
+                Tambah jenis surat
+            </AppButton>
         </header>
 
         <!--

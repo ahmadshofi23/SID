@@ -216,6 +216,32 @@ final class CitizenLetterRequestTest extends TestCase
     }
 
     #[Test]
+    #[TestDox('Syarat yang tidak diminta lagi tidak menahan pengajuan daring')]
+    public function syarat_nonaktif_tidak_menahan_pengajuan(): void
+    {
+        /*
+         * Syarat dinonaktifkan, BUKAN dihapus — posisinya dipertahankan agar
+         * berkas yang sudah diunggah warga lain tidak berpindah syarat.
+         * Pemeriksa kelengkapan (BR-10) harus melewatinya.
+         */
+        $this->domisili->forceFill(['requirements' => array_map(
+            static fn (array $syarat): array => [...$syarat, 'active' => false],
+            $this->domisili->requirements,
+        )])->save();
+
+        $this->actingAs($this->warga)
+            ->post('/warga/ajukan', $this->payload())
+            ->assertSessionHasNoErrors()
+            ->assertRedirect();
+
+        $this->assertSame(
+            1,
+            LetterRequest::query()->count(),
+            'Pengajuan tertahan oleh syarat yang sudah tidak diminta desa.',
+        );
+    }
+
+    #[Test]
     #[TestDox('Di loket syarat boleh menyusul — perbedaannya disengaja, bukan kelalaian')]
     public function loket_tetap_membolehkan_syarat_menyusul(): void
     {

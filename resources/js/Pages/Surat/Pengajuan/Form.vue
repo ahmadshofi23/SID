@@ -43,6 +43,17 @@ const selectedType = computed(() =>
     props.types.find((t) => t.id === form.letter_type_id) ?? null)
 
 /*
+ * Syarat yang masih diminta, beserta indeks aslinya.
+ *
+ * Indeks dibawa serta karena berkas diunggah sebagai `syarat.<indeks>` dan
+ * dicocokkan dengan posisi dalam daftar LENGKAP milik jenis surat. Menomori
+ * ulang di sini akan menaruh berkas pada syarat yang bukan tujuannya.
+ */
+const activeRequirements = computed(() => (selectedType.value?.requirements ?? [])
+    .map((req, i) => ({ req, i }))
+    .filter(({ req }) => req.active))
+
+/*
  * Isian dinamis DIKOSONGKAN saat jenis surat berganti.
  *
  * Nama field kebetulan sama antar jenis surat (`keperluan`, `nama_saksi_1`),
@@ -198,8 +209,9 @@ function submit(): void {
                     </p>
                 </section>
 
+                <!-- Hanya syarat yang masih diminta — lihat activeRequirements. -->
                 <section
-                    v-if="selectedType.requirements.length > 0"
+                    v-if="activeRequirements.length > 0"
                     class="card p-4"
                     aria-label="Syarat berkas"
                 >
@@ -210,7 +222,7 @@ function submit(): void {
                     </p>
 
                     <ul class="space-y-3 text-sm">
-                        <li v-for="(req, i) in selectedType.requirements" :key="i">
+                        <li v-for="{ req, i } in activeRequirements" :key="i">
                             <p class="flex items-start gap-2">
                                 <span
                                     class="mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium"

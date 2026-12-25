@@ -494,6 +494,47 @@ mengingatkan verifikator pada syarat tersebut sebelum tombol Setujui dapat ditek
 
 ---
 
+## 6b. Surat di Luar Katalog
+
+Katalog ini tidak akan pernah mencakup semua surat yang diminta kabupaten. Jenis
+surat baru dibuat petugas sendiri dari **Jenis Surat → Tambah jenis surat**
+(`/jenis-surat/tambah`, izin `jenis_surat.kelola`) — tanpa menunggu rilis baru
+(NFR-MNT-05).
+
+**Langkah pertama tetap memeriksa daftar.** Dua belas surat di §6 sudah tersedia
+dalam keadaan nonaktif, lengkap dengan redaksi, syarat, dan alurnya; mengaktifkan
+yang itu jauh lebih murah daripada menyusun template dari nol.
+
+Dua hal ditetapkan **sekali saja**, saat jenis surat dibuat, dan tidak dapat
+diubah dari layar mana pun sesudahnya:
+
+| Yang ditetapkan | Mengapa tidak dapat diubah |
+|-----------------|----------------------------|
+| **Kode** | Ikut tercetak di nomor surat lewat token `{kode}`. Mengubahnya memecah deret nomor yang sudah terbit |
+| **Alur persetujuan** | Dipilih dari preset §4. Mengubahnya memindahkan kewenangan menerbitkan surat di tengah pengajuan yang sedang berjalan |
+
+**Syarat lampiran dapat disunting kapan saja**, dengan satu batasan: syarat yang
+sudah tersimpan tidak dapat DIHAPUS, karena `letter_attachments.requirement_index`
+menyimpan posisi syarat pada saat berkas diunggah — menghapus satu baris dari
+tengah daftar akan membuat berkas lama berkelompok di bawah syarat yang bukan
+miliknya. Syarat yang tidak diminta lagi dilepas tandanya menjadi **tidak
+diminta lagi** (`active: false`): posisinya tetap, syaratnya hilang dari layar
+pengajuan dan dari halaman layanan di portal, pemeriksa kelengkapan daring
+(BR-10) melewatinya, dan berkas yang sudah diunggah tetap terlihat di panel
+lampiran dengan penanda tersendiri. Label dan status wajib/opsional boleh diubah
+bebas, dan syarat baru ditambahkan di akhir daftar.
+
+Jenis buatan desa lahir dengan `is_public = false` — syarat, redaksi, dan kode
+klasifikasinya belum pernah diuji satu surat pun. Petugas membukanya untuk
+pengajuan daring sendiri, setelah surat uji diperiksa Sekretaris Desa (§8).
+
+Jenis baru belum memiliki isian dinamis, jadi variabel `{{form.*}}` belum dapat
+dipakai dalam templatnya; `form_schema` masih disunting lewat basis data.
+`updated_by` diisi sejak baris dibuat, sehingga `LetterTypeSeeder` pada pembaruan
+versi berikutnya tidak pernah menimpanya.
+
+---
+
 ## 7. Ringkasan Katalog
 
 | # | Kode | Nama | SLA | Alur | Daring | Status awal |

@@ -156,6 +156,12 @@ export interface LetterRequirement {
     label: string
     type: string
     required: boolean
+    /**
+     * false = tidak diminta lagi. Baris tetap pada posisinya agar berkas
+     * lama (`requirement_index`) tidak berpindah syarat; layar pengajuan
+     * melewatinya.
+     */
+    active: boolean
 }
 
 /** Lampiran syarat pengajuan — Sprint 5, KEP-013 §1. */

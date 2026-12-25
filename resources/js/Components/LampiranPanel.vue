@@ -44,7 +44,23 @@ const others = computed(() => props.attachments.filter(
     (f) => f.requirement_index === null || f.requirement_index >= props.requirements.length))
 
 const missingRequired = computed(() => props.requirements
-    .filter((req, i) => req.required && (byRequirement.value.get(i) ?? []).length === 0))
+    .filter((req, i) => req.active && req.required
+        && (byRequirement.value.get(i) ?? []).length === 0))
+
+/*
+ * Syarat yang DITAMPILKAN, beserta indeks aslinya.
+ *
+ * Syarat yang tidak diminta lagi disembunyikan — kecuali bila sudah ada
+ * berkasnya. Menyembunyikannya bersama berkasnya akan membuat dokumen yang
+ * pernah diminta desa lenyap dari layar pemeriksa, padahal surat lama
+ * diterbitkan atas dasar dokumen itu.
+ *
+ * Indeks asli dibawa serta, bukan dihitung ulang: `requirement_index` pada
+ * berkas menunjuk posisi dalam daftar LENGKAP.
+ */
+const visibleRequirements = computed(() => props.requirements
+    .map((req, i) => ({ req, i }))
+    .filter(({ req, i }) => req.active || (byRequirement.value.get(i) ?? []).length > 0))
 
 const uploadForm = useForm<{ berkas: File | null; requirement_index: number | null }>({
     berkas: null,
@@ -151,7 +167,7 @@ function errorFor(index: number | null): string | undefined {
 
         <ul class="space-y-3">
             <li
-                v-for="(req, i) in requirements"
+                v-for="{ req, i } in visibleRequirements"
                 :key="i"
                 class="rounded-lg border border-line p-3"
             >
@@ -159,16 +175,18 @@ function errorFor(index: number | null): string | undefined {
                     <p class="flex items-start gap-2 text-sm">
                         <span
                             class="mt-0.5 shrink-0 rounded px-1.5 py-0.5 text-xs font-medium"
-                            :class="req.required
-                                ? 'bg-danger-soft text-danger'
-                                : 'bg-surface-hover text-content-tertiary'"
+                            :class="!req.active
+                                ? 'bg-surface-hover text-content-tertiary'
+                                : req.required
+                                    ? 'bg-danger-soft text-danger'
+                                    : 'bg-surface-hover text-content-tertiary'"
                         >
-                            {{ req.required ? 'Wajib' : 'Opsional' }}
+                            {{ !req.active ? 'Tidak diminta lagi' : req.required ? 'Wajib' : 'Opsional' }}
                         </span>
                         {{ req.label }}
                     </p>
 
-                    <label v-if="editable" class="shrink-0">
+                    <label v-if="editable && req.active" class="shrink-0">
                         <span class="sr-only">Unggah berkas untuk: {{ req.label }}</span>
                         <input
                             type="file"

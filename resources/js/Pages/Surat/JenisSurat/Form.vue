@@ -1,12 +1,13 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { ArrowLeft, Eye, Save, Copy, TriangleAlert } from '@lucide/vue'
+import { ArrowLeft, Eye, Save, Copy, TriangleAlert, Plus, Trash2 } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppAlert from '@/Components/AppAlert.vue'
 import TextField from '@/Components/TextField.vue'
 import TextareaField from '@/Components/TextareaField.vue'
+import SelectField from '@/Components/SelectField.vue'
 import type { LetterFormField, LetterRequirement } from '@/types'
 
 interface ApprovalStep {
@@ -18,7 +19,8 @@ interface ApprovalStep {
 
 const props = defineProps<{
     type: {
-        id: string
+        /** null = jenis surat baru, belum tersimpan. */
+        id: string | null
         code: string
         name: string
         title_on_letter: string
@@ -38,9 +40,29 @@ const props = defineProps<{
         form_fields: LetterFormField[]
     }
     available_variables: Record<string, string[]>
+    /** Hanya dikirim pada pembuatan; alur jenis yang sudah ada belum dapat diubah. */
+    flow_options?: Record<string, string>
 }>()
 
+const isNew = computed(() => props.type.id === null)
+
+/*
+ * Banyaknya syarat yang SUDAH TERSIMPAN saat halaman dibuka.
+ *
+ * Baris sebanyak itu dari atas tidak boleh dihapus: berkas yang sudah
+ * diunggah warga menunjuk posisinya dalam daftar ini. Yang tidak diminta
+ * lagi dinonaktifkan di tempatnya; hanya baris yang ditambahkan di layar
+ * ini yang masih dapat dibuang sebelum disimpan.
+ */
+const savedRequirements = props.type.requirements.length
+
 const form = useForm({
+    /* Kode dan alur hanya berarti saat membuat: keduanya menempel pada nomor
+       surat dan pada siapa yang berwenang menerbitkan, jadi tidak diubah
+       setelah jenis surat pernah dipakai. Lihat transform() di submit(). */
+    code: props.type.code,
+    approval_flow: 'satu_tahap',
+    requirements: props.type.requirements.map((syarat) => ({ ...syarat })),
     name: props.type.name,
     title_on_letter: props.type.title_on_letter,
     classification_code: props.type.classification_code ?? '',
@@ -119,16 +141,51 @@ async function copyVariable(name: string, group: string): Promise<void> {
     }
 }
 
+/*
+ * Kosong SAH, dan artinya "ikut pola desa" — LetterNumberService::format()
+ * jatuh ke Setting::get('letter.number_pattern') ketika kolom ini kosong.
+ * Itulah yang membuat desa menetapkan polanya sekali di Pengaturan ›
+ * Penomoran alih-alih dua puluh dua kali di layar ini.
+ */
+const patternInherited = computed(() => form.number_pattern.trim() === '')
+
 const patternIsValid = computed(() =>
-    form.number_pattern.includes('{urut}') || /\{urut:\d\}/.test(form.number_pattern))
+    patternInherited.value
+    || form.number_pattern.includes('{urut}')
+    || /\{urut:\d\}/.test(form.number_pattern))
+
+/* ------------------------- Syarat lampiran ------------------------- */
+
+function addRequirement(): void {
+    form.requirements.push({ label: '', type: 'file', required: true, active: true })
+}
+
+function removeRequirement(index: number): void {
+    // Baris tersimpan dinonaktifkan, tidak dihapus — lihat savedRequirements.
+    if (index < savedRequirements) return
+
+    form.requirements.splice(index, 1)
+}
 
 function submit(): void {
-    form.put(`/jenis-surat/${props.type.id}`)
+    if (isNew.value) {
+        form.post('/jenis-surat')
+
+        return
+    }
+
+    /*
+     * Kode dan alur tidak dikirim saat menyunting — bukan sekadar karena
+     * server mengabaikannya, tetapi agar tidak ada yang mengira keduanya
+     * dapat diubah dari layar ini.
+     */
+    form.transform(({ code, approval_flow, ...rest }) => rest)
+        .put(`/jenis-surat/${props.type.id}`)
 }
 </script>
 
 <template>
-    <Head :title="`Jenis Surat ${type.code}`" />
+    <Head :title="isNew ? 'Jenis Surat Baru' : `Jenis Surat ${type.code}`" />
 
     <AppLayout>
         <Link
@@ -140,9 +197,28 @@ function submit(): void {
         </Link>
 
         <header class="mb-5">
-            <p class="font-mono text-sm text-content-tertiary">{{ type.code }}</p>
-            <h1 class="text-2xl font-semibold">{{ type.name }}</h1>
+            <p v-if="!isNew" class="font-mono text-sm text-content-tertiary">{{ type.code }}</p>
+            <h1 class="text-2xl font-semibold">
+                {{ isNew ? 'Jenis Surat Baru' : type.name }}
+            </h1>
+            <p v-if="isNew" class="mt-1 text-sm text-content-secondary">
+                Untuk surat di luar katalog bawaan. Bila jenis yang Anda cari sudah ada
+                dalam daftar dengan status Nonaktif, aktifkan yang itu — penomoran dan
+                redaksinya sudah disiapkan.
+            </p>
         </header>
+
+        <!--
+          Peringatan pembuatan: tiga hal berikut tidak dapat diubah dari layar
+          mana pun setelah jenis surat tersimpan, jadi harus benar sekarang.
+        -->
+        <AppAlert v-if="isNew" type="warning" class="mb-5">
+            <p class="font-medium">Yang tidak dapat diubah lagi setelah disimpan</p>
+            <ul class="mt-1.5 list-disc space-y-0.5 pl-4">
+                <li><strong>Kode</strong> — ikut tercetak di nomor surat.</li>
+                <li><strong>Alur persetujuan</strong> — menentukan siapa yang berwenang menerbitkan.</li>
+            </ul>
+        </AppAlert>
 
         <form class="grid gap-5 lg:grid-cols-3" @submit.prevent="submit">
             <div class="space-y-5 lg:col-span-2">
@@ -150,6 +226,17 @@ function submit(): void {
                 <section class="card p-4" aria-label="Keterangan dasar">
                     <h2 class="mb-4 font-semibold">Keterangan</h2>
                     <div class="grid gap-4 sm:grid-cols-2">
+                        <TextField
+                            v-if="isNew"
+                            v-model="form.code"
+                            label="Kode jenis surat"
+                            required
+                            autofocus
+                            mono
+                            placeholder="SKKB"
+                            :error="form.errors.code"
+                            hint="Huruf, angka, dan tanda hubung. Tercetak di nomor surat lewat token {kode}."
+                        />
                         <TextField
                             v-model="form.name"
                             label="Nama jenis surat"
@@ -188,10 +275,18 @@ function submit(): void {
                             <TextField
                                 v-model="form.number_pattern"
                                 label="Pola nomor"
-                                required
                                 :error="form.errors.number_pattern"
+                                hint="Kosongkan untuk mengikuti pola desa."
                             />
-                            <p v-if="!patternIsValid" class="mt-1 flex items-start gap-1.5 text-sm text-danger">
+                            <p v-if="patternInherited" class="mt-1 text-sm text-content-secondary">
+                                Mengikuti pola desa di
+                                <Link href="/pengaturan/penomoran" class="underline hover:text-content">
+                                    Pengaturan › Penomoran
+                                </Link>.
+                                Isi kolom ini hanya bila jenis surat ini memang bernomor
+                                berbeda dari surat desa lainnya.
+                            </p>
+                            <p v-else-if="!patternIsValid" class="mt-1 flex items-start gap-1.5 text-sm text-danger">
                                 <TriangleAlert class="mt-0.5 size-4 shrink-0" aria-hidden="true" />
                                 Pola wajib memuat <code>{urut}</code> atau <code>{urut:3}</code>.
                                 Tanpa nomor urut, surat kedua tidak dapat diterbitkan.
@@ -215,12 +310,106 @@ function submit(): void {
                     </div>
                 </section>
 
+                <!--
+                  Syarat lampiran — dapat disunting juga setelah tersimpan.
+                  Yang tidak diminta lagi dinonaktifkan, bukan dihapus: berkas
+                  yang sudah diunggah menunjuk posisinya dalam daftar ini.
+                -->
+                <section class="card p-4" aria-label="Syarat lampiran">
+                    <h2 class="mb-1 font-semibold">Syarat lampiran</h2>
+                    <p class="mb-4 text-sm text-content-secondary">
+                        Berkas yang diminta saat warga mengajukan. Syarat yang tidak perlu
+                        membuat warga datang dua kali, jadi minta hanya yang benar-benar
+                        dipakai.
+                        <template v-if="!isNew">
+                            Syarat yang sudah tersimpan tidak dapat dihapus — lepas tanda
+                            <strong>Masih diminta</strong>, dan syarat itu hilang dari
+                            pengajuan baru sementara berkas lama tetap tersimpan.
+                        </template>
+                    </p>
+
+                    <ul class="space-y-3">
+                        <li
+                            v-for="(syarat, i) in form.requirements"
+                            :key="i"
+                            class="grid gap-3 sm:grid-cols-[1fr_auto_auto] sm:items-end"
+                            :class="syarat.active ? '' : 'opacity-60'"
+                        >
+                            <TextField
+                                v-model="syarat.label"
+                                :label="`Syarat ${i + 1}`"
+                                required
+                                placeholder="Fotokopi akta kelahiran"
+                                :error="form.errors[`requirements.${i}.label` as keyof typeof form.errors]"
+                            />
+                            <label class="flex h-11 items-center gap-2 text-sm">
+                                <input
+                                    v-model="syarat.required"
+                                    type="checkbox"
+                                    :disabled="!syarat.active"
+                                    class="size-4 rounded border-line-control"
+                                >
+                                Wajib
+                            </label>
+
+                            <!--
+                              Baris tersimpan: dinonaktifkan di tempatnya.
+                              Baris yang baru ditambahkan di layar ini belum
+                              pernah ditunjuk berkas mana pun, jadi masih
+                              boleh dibuang.
+                            -->
+                            <label
+                                v-if="i < savedRequirements"
+                                class="flex h-11 items-center gap-2 text-sm"
+                            >
+                                <input
+                                    v-model="syarat.active"
+                                    type="checkbox"
+                                    class="size-4 rounded border-line-control"
+                                >
+                                Masih diminta
+                            </label>
+                            <AppButton
+                                v-else
+                                variant="ghost"
+                                @click="removeRequirement(i)"
+                            >
+                                <Trash2 class="size-4" aria-hidden="true" />
+                                <span class="sr-only">Hapus syarat {{ i + 1 }}</span>
+                            </AppButton>
+                        </li>
+                    </ul>
+
+                    <p
+                        v-if="form.requirements.length === 0"
+                        class="text-sm text-content-tertiary"
+                    >
+                        Tanpa syarat lampiran — pengajuan diterima tanpa berkas pendukung.
+                    </p>
+
+                    <p
+                        v-if="form.errors.requirements"
+                        class="mt-3 text-sm text-danger"
+                    >
+                        {{ form.errors.requirements }}
+                    </p>
+
+                    <AppButton class="mt-3" size="sm" @click="addRequirement">
+                        <Plus class="size-4" aria-hidden="true" />
+                        Tambah syarat
+                    </AppButton>
+                </section>
+
                 <!-- Template -->
                 <section class="card p-4" aria-label="Template surat">
                     <h2 class="mb-1 font-semibold">Isi pokok surat</h2>
                     <p class="mb-4 text-sm text-content-secondary">
                         Tuliskan HANYA isi pokoknya. Kop surat, blok identitas pemohon,
                         dan blok tanda tangan ditambahkan otomatis.
+                        <template v-if="isNew">
+                            Jenis baru belum punya isian dinamis, jadi variabel
+                            <code v-text="'{{form.…}}'" /> belum dapat dipakai di sini.
+                        </template>
                     </p>
 
                     <label for="template" class="mb-1.5 block text-sm font-medium">
@@ -338,7 +527,7 @@ function submit(): void {
                         :disabled="!patternIsValid"
                     >
                         <Save class="size-4" aria-hidden="true" />
-                        Simpan perubahan
+                        {{ isNew ? 'Simpan jenis surat' : 'Simpan perubahan' }}
                     </AppButton>
                     <AppButton href="/jenis-surat" variant="ghost">Batal</AppButton>
                 </div>
@@ -379,11 +568,23 @@ function submit(): void {
                     </div>
                 </section>
 
-                <!-- Alur persetujuan: ditampilkan, belum dapat disunting.
-                     Mengubah alur mengubah siapa yang berwenang menerbitkan
-                     surat, jadi penyuntingannya menunggu Sprint 7 bersama
-                     pengaturan peran. -->
-                <section class="card p-4" aria-label="Alur persetujuan">
+                <!-- Alur persetujuan: dipilih sekali saat membuat, lalu
+                     ditampilkan saja. Mengubah alur pada jenis yang sudah
+                     dipakai akan memindahkan kewenangan menerbitkan surat di
+                     tengah pengajuan yang sedang berjalan. -->
+                <section v-if="isNew" class="card p-4" aria-label="Alur persetujuan">
+                    <h2 class="mb-3 font-semibold">Alur persetujuan</h2>
+                    <SelectField
+                        v-model="form.approval_flow"
+                        label="Siapa yang memeriksa dan menyetujui"
+                        required
+                        :options="flow_options ?? {}"
+                        :error="form.errors.approval_flow"
+                        hint="Pilih sesuai praktik desa. Surat berisiko — tanah, ahli waris, penghasilan — sebaiknya tiga tahap."
+                    />
+                </section>
+
+                <section v-else class="card p-4" aria-label="Alur persetujuan">
                     <h2 class="mb-3 font-semibold">Alur persetujuan</h2>
                     <ol class="space-y-2 text-sm">
                         <li

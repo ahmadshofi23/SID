@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { computed } from 'vue'
 import { Head, Link } from '@inertiajs/vue3'
 import { ArrowLeft, Download, CircleCheck, Circle } from '@lucide/vue'
 import WargaLayout from '@/Layouts/WargaLayout.vue'
@@ -7,11 +8,24 @@ import AppAlert from '@/Components/AppAlert.vue'
 import LetterStatusBadge from '@/Components/LetterStatusBadge.vue'
 import type { LetterRequestForCitizen, LetterRequirement } from '@/types'
 
-defineProps<{
+const props = defineProps<{
     pengajuan: LetterRequestForCitizen
     syarat: LetterRequirement[]
     lampiran: { id: string; label: string | null; original_name: string; requirement_index: number | null }[]
 }>()
+
+/*
+ * Syarat yang ditampilkan, beserta indeks aslinya.
+ *
+ * Syarat yang tidak diminta lagi disembunyikan, KECUALI bila warga sudah
+ * mengunggah berkasnya: berkas yang sudah dikirim harus tetap terlihat
+ * sebagai sudah diterima, bukan lenyap begitu desa mengubah daftar syarat.
+ * Indeks asli dibawa serta karena `requirement_index` menunjuk posisi dalam
+ * daftar lengkap.
+ */
+const syaratTampil = computed(() => props.syarat
+    .map((req, i) => ({ req, i }))
+    .filter(({ req, i }) => req.active || props.lampiran.some((l) => l.requirement_index === i)))
 </script>
 
 <template>
@@ -73,8 +87,14 @@ defineProps<{
               berlingkup keluarga, jadi berkas keluarga lain tidak dapat
               diambil walau id-nya ditebak. Rute kedua hanya akan menjadi
               jalur yang harus ikut diperiksa setiap kali aturannya berubah.
+
+              `external` WAJIB: tanpa itu AppButton memakai <Link> Inertia,
+              yang mengambil URL lewat XHR — peramban tidak pernah menyimpan
+              berkasnya, dan galat apa pun dari server muncul sebagai halaman
+              galat seluruh layar, bukan pesan di tempatnya.
             -->
             <AppButton v-if="pengajuan.letter_id" class="mt-4" variant="primary" block
+                       external
                        :href="`/surat/arsip/${pengajuan.letter_id}/pdf`">
                 <Download class="size-4" aria-hidden="true" />
                 Unduh surat (PDF)
@@ -123,19 +143,20 @@ defineProps<{
         </section>
 
         <!-- ======================== Lampiran ========================= -->
-        <section v-if="syarat.length > 0" class="card p-5" aria-labelledby="judul-syarat">
+        <section v-if="syaratTampil.length > 0" class="card p-5" aria-labelledby="judul-syarat">
             <h2 id="judul-syarat" class="font-semibold">Berkas syarat</h2>
             <p class="mt-1 text-xs text-content-tertiary">
                 Berkas yang Anda unggah. Hanya petugas desa yang dapat membukanya.
             </p>
 
             <ul class="mt-3 space-y-2 text-sm">
-                <li v-for="(req, i) in syarat" :key="i" class="flex flex-wrap items-center gap-2">
+                <li v-for="{ req, i } in syaratTampil" :key="i" class="flex flex-wrap items-center gap-2">
                     <CircleCheck v-if="lampiran.some((l) => l.requirement_index === i)"
                                  class="size-4 shrink-0 text-success" aria-hidden="true" />
                     <Circle v-else class="size-4 shrink-0 text-content-tertiary" aria-hidden="true" />
                     <span>{{ req.label }}</span>
-                    <span v-if="!req.required" class="text-xs text-content-tertiary">(bila ada)</span>
+                    <span v-if="!req.active" class="text-xs text-content-tertiary">(tidak diminta lagi)</span>
+                    <span v-else-if="!req.required" class="text-xs text-content-tertiary">(bila ada)</span>
                 </li>
             </ul>
         </section>

@@ -189,6 +189,103 @@ final class LetterTypeEditorTest extends TestCase
     }
 
     #[Test]
+    #[TestDox('Syarat lampiran dapat disunting setelah jenis surat tersimpan')]
+    public function syarat_dapat_disunting_setelah_tersimpan(): void
+    {
+        $admin = $this->userWithRole(Role::ADMIN_DESA);
+
+        $semula = $this->sktm->requirements;
+        $this->assertGreaterThanOrEqual(2, count($semula));
+
+        $disunting = $semula;
+        $disunting[0]['label'] = 'Fotokopi Kartu Keluarga (halaman pertama)';
+        $disunting[1]['active'] = false;
+        $disunting[] = ['label' => 'Surat pernyataan tidak mampu', 'required' => false];
+
+        $this->actingAs($admin)
+            ->put("/jenis-surat/{$this->sktm->id}", $this->payload(['requirements' => $disunting]))
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/jenis-surat');
+
+        $tersimpan = $this->sktm->fresh()->requirements;
+
+        $this->assertSame(count($semula) + 1, count($tersimpan));
+        $this->assertSame('Fotokopi Kartu Keluarga (halaman pertama)', $tersimpan[0]['label']);
+        $this->assertTrue($tersimpan[0]['active']);
+
+        $this->assertFalse(
+            $tersimpan[1]['active'],
+            'Syarat yang dinonaktifkan masih ditandai diminta.',
+        );
+        $this->assertSame(
+            $semula[1]['label'],
+            $tersimpan[1]['label'],
+            'Syarat nonaktif harus tetap di POSISINYA: berkas lama menunjuk '
+            .'indeks ini, dan bergesernya baris membuat berkas tampil di bawah '
+            .'syarat yang bukan miliknya.',
+        );
+
+        $baru = $tersimpan[count($semula)];
+        $this->assertSame('Surat pernyataan tidak mampu', $baru['label']);
+        $this->assertTrue(
+            $baru['active'],
+            'Syarat baru harus langsung diminta tanpa perlu menyebut `active`.',
+        );
+
+        $this->assertArrayNotHasKey(
+            1,
+            $this->sktm->fresh()->activeRequirements(),
+            'activeRequirements() masih memuat syarat yang sudah dinonaktifkan.',
+        );
+    }
+
+    #[Test]
+    #[TestDox('Menghapus syarat yang sudah tersimpan ditolak — berkas lama menunjuk posisinya')]
+    public function syarat_tersimpan_tidak_dapat_dihapus(): void
+    {
+        $admin = $this->userWithRole(Role::ADMIN_DESA);
+
+        $semula = $this->sktm->requirements;
+        $kurang = $semula;
+        array_shift($kurang);
+
+        $response = $this->actingAs($admin)->put(
+            "/jenis-surat/{$this->sktm->id}",
+            $this->payload(['requirements' => $kurang]),
+        );
+
+        $response->assertSessionHasErrors('requirements');
+
+        $this->assertStringContainsString(
+            'Tidak diminta lagi',
+            $this->errorMessage($response, 'requirements'),
+            'Pesan galat harus menyebutkan jalan keluarnya, bukan hanya melarang.',
+        );
+
+        $this->assertSame(
+            $semula,
+            $this->sktm->fresh()->requirements,
+            'Daftar syarat berubah walau permintaannya ditolak.',
+        );
+    }
+
+    #[Test]
+    #[TestDox('Penyuntingan tanpa mengirim daftar syarat tidak menghapus syarat yang ada')]
+    public function penyuntingan_tanpa_syarat_tidak_mengosongkan(): void
+    {
+        $admin = $this->userWithRole(Role::ADMIN_DESA);
+
+        $semula = $this->sktm->requirements;
+
+        $this->actingAs($admin)
+            ->put("/jenis-surat/{$this->sktm->id}", $this->payload(['sla_days' => 2]))
+            ->assertSessionHasNoErrors();
+
+        $this->assertSame($semula, $this->sktm->fresh()->requirements);
+        $this->assertSame(2, $this->sktm->fresh()->sla_days);
+    }
+
+    #[Test]
     #[TestDox('Jenis surat yang sudah disunting petugas tidak ditimpa seeder')]
     public function seeder_tidak_menimpa_suntingan_petugas(): void
     {

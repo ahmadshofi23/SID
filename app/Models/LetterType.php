@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Models;
 
 use Illuminate\Database\Eloquent\Builder;
+use Illuminate\Database\Eloquent\Casts\Attribute;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\SoftDeletes;
@@ -23,7 +24,7 @@ use Illuminate\Support\Str;
  * @property string $name
  * @property string $title_on_letter
  * @property string|null $classification_code
- * @property array<int, array<string, mixed>> $requirements
+ * @property array<int, array{label: string, type: string, required: bool, active: bool}> $requirements
  * @property array<string, mixed> $form_schema
  * @property string $template_html
  * @property string $number_pattern
@@ -48,7 +49,6 @@ final class LetterType extends Model
     protected function casts(): array
     {
         return [
-            'requirements' => 'array',
             'form_schema' => 'array',
             'approval_flow' => 'array',
             'fee' => 'decimal:2',
@@ -64,6 +64,74 @@ final class LetterType extends Model
     public function newUniqueId(): string
     {
         return (string) Str::uuid7();
+    }
+
+    /**
+     * Syarat lampiran — selalu dibaca dalam bentuk yang sudah dirapikan.
+     *
+     * MENGAPA LEWAT ACCESSOR, BUKAN CAST `array`: kolom ini sudah berisi
+     * baris dari sebelum syarat dapat dinonaktifkan, yang tidak punya kunci
+     * `active`. Merapikannya di satu titik baca berarti setiap pemakai —
+     * layar petugas, portal publik, pemeriksa kelengkapan — melihat bentuk
+     * yang sama, dan tidak ada yang perlu menebak arti kunci yang hilang.
+     *
+     * @return Attribute<array<int, array{label: string, type: string, required: bool, active: bool}>, string>
+     */
+    protected function requirements(): Attribute
+    {
+        return Attribute::make(
+            get: function (?string $value): array {
+                $decoded = json_decode((string) $value, true);
+
+                return self::tidyRequirements(is_array($decoded) ? $decoded : []);
+            },
+            /*
+             * Disimpan dalam bentuk rapi juga, bukan hanya dibaca rapi:
+             * nilai di basis data lalu sama dengan yang dilihat petugas, dan
+             * kueri JSON apa pun di kemudian hari tidak perlu menangani dua
+             * bentuk sekaligus.
+             */
+            set: fn (array $value): string => (string) json_encode(
+                self::tidyRequirements($value),
+                JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES,
+            ),
+        );
+    }
+
+    /**
+     * Syarat yang MASIH diminta — kunci tetap indeks aslinya.
+     *
+     * Indeks dipertahankan karena `letter_attachments.requirement_index`
+     * menunjuk posisi dalam daftar lengkap. Mengindeks ulang di sini akan
+     * membuat berkas lama berkelompok di bawah syarat yang salah.
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    public function activeRequirements(): array
+    {
+        return array_filter(
+            $this->requirements,
+            static fn (array $syarat): bool => $syarat['active'],
+        );
+    }
+
+    /**
+     * @param  array<mixed>  $raw
+     * @return array<int, array{label: string, type: string, required: bool, active: bool}>
+     */
+    private static function tidyRequirements(array $raw): array
+    {
+        return array_values(array_map(
+            static fn (array $syarat): array => [
+                'label' => (string) ($syarat['label'] ?? ''),
+                // Hanya berkas unggahan yang pernah didukung; `type` tetap
+                // ada agar bentuk datanya siap bila kelak ada jenis lain.
+                'type' => 'file',
+                'required' => (bool) ($syarat['required'] ?? true),
+                'active' => (bool) ($syarat['active'] ?? true),
+            ],
+            array_filter($raw, 'is_array'),
+        ));
     }
 
     /** @param  Builder<$this>  $query */

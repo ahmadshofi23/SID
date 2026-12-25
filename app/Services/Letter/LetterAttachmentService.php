@@ -281,7 +281,14 @@ final class LetterAttachmentService
         return $files;
     }
 
-    /** Indeks syarat dari nama field, atau null bila di luar daftar syarat. */
+    /**
+     * Indeks syarat dari nama field, atau null bila di luar daftar syarat.
+     *
+     * Syarat nonaktif TETAP indeks yang sah: berkas untuk pengajuan lama yang
+     * sudah dibuat sebelum syarat itu dinonaktifkan masih boleh menyusul,
+     * dan petugas di loket memerlukannya. Yang berubah hanya daftar yang
+     * diminta pada pengajuan baru.
+     */
     public function requirementIndex(string $field, LetterType $type): ?int
     {
         $index = (int) str_replace('syarat.', '', $field);
@@ -307,7 +314,9 @@ final class LetterAttachmentService
     {
         $missing = [];
 
-        foreach ($type->requirements as $index => $requirement) {
+        // activeRequirements(): syarat yang tidak diminta lagi tidak boleh
+        // menahan pengajuan baru, tetapi posisinya tetap (lihat LetterType).
+        foreach ($type->activeRequirements() as $index => $requirement) {
             if (($requirement['required'] ?? true) !== true) {
                 continue;
             }
@@ -338,11 +347,14 @@ final class LetterAttachmentService
             return null;
         }
 
+        // Bentuk barisnya dijamin LetterType::requirements; yang belum pasti
+        // hanya ada-tidaknya indeks itu — berkas lama dapat menunjuk syarat
+        // yang sudah tidak ada lagi.
         $requirement = $request->letterType->requirements[$index] ?? null;
 
-        return is_array($requirement) && is_string($requirement['label'] ?? null)
-            ? Str::limit($requirement['label'], 255, '')
-            : null;
+        return $requirement === null
+            ? null
+            : Str::limit($requirement['label'], 255, '');
     }
 
     public function humanSize(int $bytes): string
