@@ -178,6 +178,14 @@ function submit(): void {
                 {{ form.errors.setuju }}
             </p>
 
+            <!-- Tautan biasa, bukan Link Inertia: kebijakan privasi adalah
+                 halaman Blade di portal publik (KEP-016). -->
+            <p class="-mt-2 text-sm text-content-tertiary">
+                Data yang Anda kirim diperlakukan menurut
+                <a href="/kebijakan-privasi" class="text-accent hover:underline">Kebijakan Privasi</a>
+                desa.
+            </p>
+
             <AppButton type="submit" variant="primary" block :loading="form.processing">
                 Kirim pendaftaran
             </AppButton>

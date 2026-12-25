@@ -44,7 +44,8 @@ Diturunkan langsung dari karakteristik pengguna (SRS §2.2):
 ├── /pengaduan              (form lapor + lacak status)
 ├── /verifikasi/{kode}      (hasil pindai QR surat)
 ├── /unduhan                (Perdes, formulir, laporan)
-└── /kontak
+├── /kontak
+└── /kebijakan-privasi      (UU PDP: data apa, siapa yang melihat, hak warga)
 ```
 
 ### 2.2 Portal warga (setelah login)

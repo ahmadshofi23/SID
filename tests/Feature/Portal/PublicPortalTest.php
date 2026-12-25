@@ -63,7 +63,7 @@ final class PublicPortalTest extends TestCase
     {
         foreach ([
             '/', '/profil', '/profil/wilayah', '/profil/pemerintahan',
-            '/layanan', '/statistik', '/kontak',
+            '/layanan', '/statistik', '/kontak', '/kebijakan-privasi',
         ] as $path) {
             $this->get($path)->assertOk();
         }
@@ -285,6 +285,58 @@ final class PublicPortalTest extends TestCase
         );
     }
 
+    /* ====================== Kebijakan privasi (docs/08 §2) ================ */
+
+    #[Test]
+    #[TestDox('UU PDP: kebijakan privasi menjelaskan data, dasar hukum, retensi, dan hak warga')]
+    public function kebijakan_privasi_menjelaskan_hak_subjek_data(): void
+    {
+        $body = (string) $this->get('/kebijakan-privasi')->assertOk()->getContent();
+
+        // Pengendali datanya DESA, bukan penyedia perangkat lunak (docs/08 §2).
+        $this->assertStringContainsString('Pemerintah Desa Teluk Sentosa', $body);
+
+        // Keenam hak subjek data pada docs/08 §2 harus benar-benar disebut.
+        foreach ([
+            'Mengetahui', 'Melihat data Anda', 'Memperbaiki data yang keliru',
+            'Meminta penghapusan', 'Menarik persetujuan', 'Mengajukan keberatan',
+        ] as $hak) {
+            $this->assertStringContainsString($hak, $body, "Hak \"{$hak}\" tidak dijelaskan.");
+        }
+
+        // Dasar pemrosesan: kewajiban hukum, BUKAN sekadar persetujuan.
+        $this->assertStringContainsString('kewajiban hukum', $body);
+        $this->assertStringContainsString('UU No. 27 Tahun 2022', $body);
+
+        // Retensi (RULE-12) dan jalan untuk mengadu.
+        $this->assertStringContainsString('5 tahun', $body);
+        $this->assertStringContainsString(route('pengaduan.buat'), $body);
+    }
+
+    #[Test]
+    #[TestDox('Kebijakan privasi terbuka pada pemasangan tanpa satu baris penduduk pun')]
+    public function kebijakan_privasi_tidak_bergantung_data_penduduk(): void
+    {
+        /*
+         * Halaman ini WAJIB ada sebelum go-live — artinya ia harus terbuka
+         * justru pada keadaan yang paling awal: basis data yang baru disemai,
+         * belum ada penduduk, belum ada surat, belum ada pengaduan. Halaman
+         * yang hanya hidup setelah data terisi tidak memenuhi kewajiban itu.
+         */
+        $this->assertSame(0, Resident::query()->count());
+
+        $this->get('/kebijakan-privasi')->assertOk();
+    }
+
+    #[Test]
+    #[TestDox('Tautan kebijakan privasi ada di kaki SETIAP halaman portal')]
+    public function tautan_kebijakan_privasi_ada_di_setiap_halaman(): void
+    {
+        foreach (['/', '/layanan', '/statistik', '/kontak'] as $path) {
+            $this->get($path)->assertOk()->assertSee(route('portal.privasi'), false);
+        }
+    }
+
     /* ========================= SEO: FR-PRT-08, BR-24 ====================== */
 
     #[Test]
@@ -324,6 +376,7 @@ final class PublicPortalTest extends TestCase
         $this->assertStringContainsString('<?xml version="1.0" encoding="UTF-8"?>', $xml);
         $this->assertStringContainsString(url('/layanan/SKTM'), $xml);
         $this->assertStringContainsString(url('/statistik'), $xml);
+        $this->assertStringContainsString(url('/kebijakan-privasi'), $xml);
 
         /*
          * Pelacakan dan verifikasi tidak berarti apa pun tanpa nomor tiket atau

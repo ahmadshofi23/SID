@@ -63,6 +63,8 @@ Route::controller(PortalController::class)->group(function (): void {
     Route::get('layanan/{kode}', 'layananDetail')->name('portal.layanan.detail');
     Route::get('statistik', 'statistik')->name('portal.statistik');
     Route::get('kontak', 'kontak')->name('portal.kontak');
+    // Kebijakan privasi — docs/08 §2, wajib ada sebelum go-live (UU PDP).
+    Route::get('kebijakan-privasi', 'kebijakanPrivasi')->name('portal.privasi');
 
     /*
      | Konten portal (FR-PRT-02/03). Satu rute detail untuk ketiga jenis,

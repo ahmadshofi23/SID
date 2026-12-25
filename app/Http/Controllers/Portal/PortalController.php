@@ -130,6 +130,32 @@ final class PortalController extends Controller
         ]);
     }
 
+    /**
+     * Kebijakan Privasi — docs/08 §2, UU PDP No. 27/2022.
+     *
+     * WAJIB ADA SEBELUM GO-LIVE, dan bukan sebagai formalitas: hak pertama
+     * subjek data adalah MENGETAHUI apa yang terjadi pada datanya, dan desa
+     * adalah pengendali data atas NIK, nomor KK, dan data keluarga ribuan
+     * warga. Tanpa halaman ini, satu-satunya keterangan yang diterima warga
+     * saat menyerahkan datanya adalah kalimat persetujuan di formulir
+     * pendaftaran.
+     *
+     * ISINYA MENGGAMBARKAN SISTEM INI, bukan kalimat umum yang disalin dari
+     * situs lain. Setiap pernyataan di halaman itu punya padanannya di kode —
+     * enkripsi NIK (ADR-004), penyamaran sel kecil (ADR-008), pencatatan
+     * setiap pembukaan NIK (RULE-07), retensi (RULE-12). Kebijakan privasi
+     * yang menjanjikan hal yang tidak dilakukan sistemnya lebih berbahaya
+     * daripada tidak ada, karena ia menjadi pernyataan resmi desa yang keliru.
+     *
+     * Tidak mengambil data apa pun dari basis data selain profil desa (yang
+     * sudah dibagikan ke seluruh tampilan portal), sehingga ia tetap terbuka
+     * pada pemasangan baru yang belum punya satu baris penduduk pun.
+     */
+    public function kebijakanPrivasi(): View
+    {
+        return view('portal.kebijakan-privasi');
+    }
+
     /* ======================= Konten portal (Bagian 2) ====================== */
 
     public function berita(PortalService $portal): View
