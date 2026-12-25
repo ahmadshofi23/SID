@@ -2,7 +2,12 @@ name: CI
 
 on:
   push:
-    branches: [main, develop]
+    # `master`, bukan [main, develop]. Cabang default repositori ini adalah
+    # master, dan kedua nama di daftar lama TIDAK ADA — sehingga sejak CI
+    # dipasang, setiap push ke cabang utama tidak memicu apa pun. Yang pernah
+    # berjalan hanyalah pull_request, dan hanya dari satu cabang kerja.
+    # Gerbang rilis docs/09 §4.3 karena itu belum pernah menjaga master.
+    branches: [master]
   pull_request:
 
 concurrency:
