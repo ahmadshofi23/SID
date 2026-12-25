@@ -39,6 +39,7 @@ use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\Portal\PostController;
 use App\Http\Controllers\Portal\PwaController;
 use App\Http\Controllers\Portal\SitemapController;
+use App\Http\Controllers\Report\ExportController;
 use App\Http\Controllers\Report\ReportController;
 use Illuminate\Support\Facades\Route;
 use Inertia\Inertia;
@@ -679,6 +680,22 @@ Route::middleware('auth')->group(function (): void {
                 ->name('laporan.layanan.csv');
             Route::get('pengaduan.csv', [ReportController::class, 'exportComplaints'])
                 ->name('laporan.pengaduan.csv');
+
+            /*
+             * Excel — FR-LAP-07. Format dikirim sebagai NILAI BAWAAN RUTE,
+             * bukan sebagai parameter kueri: `?format=` yang dapat diisi
+             * apa saja menuntut validasi di setiap pengendali, sedangkan
+             * rute yang terdaftar hanya mengenal dua nilai dan selesai.
+             * Keduanya memakai pembangun baris yang sama persis.
+             */
+            Route::get('penduduk.xlsx', [ReportController::class, 'exportPopulation'])
+                ->defaults('format', 'xlsx')->name('laporan.penduduk.xlsx');
+            Route::get('mutasi.xlsx', [ReportController::class, 'exportMutations'])
+                ->defaults('format', 'xlsx')->name('laporan.mutasi.xlsx');
+            Route::get('layanan.xlsx', [ReportController::class, 'exportServices'])
+                ->defaults('format', 'xlsx')->name('laporan.layanan.xlsx');
+            Route::get('pengaduan.xlsx', [ReportController::class, 'exportComplaints'])
+                ->defaults('format', 'xlsx')->name('laporan.pengaduan.xlsx');
         });
 
         Route::middleware('izin:penduduk.ekspor')->group(function (): void {
@@ -686,6 +703,26 @@ Route::middleware('auth')->group(function (): void {
                 ->name('laporan.buku-induk');
             Route::get('buku-mutasi.pdf', [ReportController::class, 'mutationRegister'])
                 ->name('laporan.buku-mutasi');
+
+            /*
+             * Ekspor asinkron — FR-LAP-07, NFR-PERF-08.
+             *
+             * `penduduk.ekspor`, bukan `laporan.ekspor`: yang diantrekan di
+             * sini adalah satu baris per warga. Izin yang sama dituntut lagi
+             * di dalam job dan sekali lagi saat pengunduhan, dan ketiganya
+             * membacanya dari ExportJob::IZIN agar tidak mungkin bergeser.
+             *
+             * POST untuk membuat permintaan: ia menulis baris basis data,
+             * menaruh pekerjaan di antrean, dan berakhir sebagai berkas data
+             * pribadi di disk — hal yang tidak boleh terpicu oleh pemuatan
+             * ulang halaman atau pemindai tautan.
+             */
+            Route::get('ekspor', [ExportController::class, 'index'])
+                ->name('laporan.ekspor.index');
+            Route::post('ekspor', [ExportController::class, 'store'])
+                ->name('laporan.ekspor.store');
+            Route::get('ekspor/{id}/unduh', [ExportController::class, 'download'])
+                ->name('laporan.ekspor.unduh');
         });
     });
 

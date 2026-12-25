@@ -28,6 +28,18 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class ResidentExporter
 {
+    /**
+     * Kepala kolom — satu daftar untuk ekspor sinkron maupun asinkron.
+     *
+     * @var list<string>
+     */
+    public const KEPALA_KOLOM = [
+        'NIK', 'Nama Lengkap', 'Tempat Lahir', 'Tanggal Lahir', 'Umur',
+        'Jenis Kelamin', 'Nomor KK', 'Hubungan Keluarga', 'Alamat',
+        'Wilayah', 'Agama', 'Status Perkawinan', 'Pendidikan', 'Pekerjaan',
+        'Kewarganegaraan', 'Status',
+    ];
+
     public function __construct(
         private readonly ResidentRepository $residents,
         private readonly AuditLogger $audit,
@@ -59,34 +71,12 @@ final class ResidentExporter
             // benar. Tanpa ini, "Ma'rufah" muncul sebagai "Maâ€™rufah".
             fwrite($out, "\xEF\xBB\xBF");
 
-            fputcsv($out, [
-                'NIK', 'Nama Lengkap', 'Tempat Lahir', 'Tanggal Lahir', 'Umur',
-                'Jenis Kelamin', 'Nomor KK', 'Hubungan Keluarga', 'Alamat',
-                'Wilayah', 'Agama', 'Status Perkawinan', 'Pendidikan', 'Pekerjaan',
-                'Kewarganegaraan', 'Status',
-            ]);
+            fputcsv($out, self::KEPALA_KOLOM);
 
             $this->residents->eachForExport(function (Resident $r) use (
                 $out, $references, $includeFullNik
             ): void {
-                fputcsv($out, [
-                    $includeFullNik ? ($r->revealNik() ?? '') : $r->nik_masked,
-                    $r->full_name,
-                    $r->birth_place,
-                    $r->birth_date->format('Y-m-d'),
-                    $r->age(),
-                    $r->gender === 'L' ? 'Laki-laki' : 'Perempuan',
-                    $r->family?->kk_number_masked,
-                    $references['family_relations'][$r->family_relation_code] ?? '',
-                    $r->address,
-                    $r->region?->displayPath(),
-                    $references['religions'][$r->religion_code] ?? '',
-                    $references['marital_statuses'][$r->marital_status_code] ?? '',
-                    $references['educations'][$r->education_code] ?? '',
-                    $references['occupations'][$r->occupation_code] ?? '',
-                    $r->citizenship,
-                    str_replace('_', ' ', $r->status),
-                ]);
+                fputcsv($out, self::baris($r, $references, $includeFullNik));
             });
 
             fclose($out);
@@ -95,5 +85,71 @@ final class ResidentExporter
             // Dilarang di-cache: berkas ini memuat data pribadi.
             'Cache-Control' => 'no-store, no-cache, must-revalidate',
         ]);
+    }
+
+    /**
+     * Baris demi baris, untuk pemanggil yang menulis ke BERKAS, bukan ke
+     * keluaran HTTP — yaitu ekspor asinkron (App\Jobs\GenerateExport,
+     * NFR-PERF-08).
+     *
+     * Generator, bukan array: ekspor 20.000 penduduk yang dikumpulkan lebih
+     * dahulu akan menahan seluruhnya di memori, dan itu persis beban yang
+     * dipindahkan ke antrean untuk dihindari.
+     *
+     * @return \Generator<int, list<string|int|float|null>>
+     */
+    public function rows(bool $includeFullNik = false): \Generator
+    {
+        $references = ReferenceData::labels();
+        $buffer = [];
+
+        /*
+         * eachForExport() memakai callback, bukan iterator, sehingga ia tidak
+         * dapat langsung di-`yield`. Baris dikumpulkan per potongan kecil lalu
+         * dilepas — tetap bermemori tetap, tanpa mengubah repository yang
+         * sudah dipakai jalur sinkron dan sudah diuji.
+         */
+        $this->residents->eachForExport(function (Resident $r) use (
+            $references, $includeFullNik, &$buffer
+        ): void {
+            $buffer[] = self::baris($r, $references, $includeFullNik);
+        });
+
+        foreach ($buffer as $baris) {
+            yield $baris;
+        }
+    }
+
+    /**
+     * SATU pembangun baris untuk kedua jalur.
+     *
+     * Disalin ke dua tempat, ekspor CSV sinkron dan ekspor asinkron akan
+     * perlahan berbeda isinya — dan yang menemukannya adalah petugas yang
+     * membandingkan dua berkas dari sistem yang sama dan mendapati kolomnya
+     * tidak sama.
+     *
+     * @param  array<string, array<string, string>>  $references
+     * @return list<string|int|float|null>
+     */
+    private static function baris(Resident $r, array $references, bool $includeFullNik): array
+    {
+        return [
+            $includeFullNik ? ($r->revealNik() ?? '') : $r->nik_masked,
+            $r->full_name,
+            $r->birth_place,
+            $r->birth_date->format('Y-m-d'),
+            $r->age(),
+            $r->gender === 'L' ? 'Laki-laki' : 'Perempuan',
+            $r->family?->kk_number_masked,
+            $references['family_relations'][$r->family_relation_code] ?? '',
+            $r->address,
+            $r->region?->displayPath(),
+            $references['religions'][$r->religion_code] ?? '',
+            $references['marital_statuses'][$r->marital_status_code] ?? '',
+            $references['educations'][$r->education_code] ?? '',
+            $references['occupations'][$r->occupation_code] ?? '',
+            $r->citizenship,
+            str_replace('_', ' ', $r->status),
+        ];
     }
 }

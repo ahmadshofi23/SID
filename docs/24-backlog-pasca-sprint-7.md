@@ -463,7 +463,7 @@ ketergantungannya.
 | 7 | ✅ Tanda tangan, stempel, *watermark* SALINAN pada PDF | FR-SRT-09 | setelah #6 | selesai |
 | 8 | ✅ Lampiran foto pengaduan & bukti tindak lanjut | FR-PGD-01, 05 | — | selesai |
 | 9 | ✅ Usul koreksi data Kadus/RT → antrean persetujuan Admin; tautan dari halaman Keluarga warga | FR-PDK-16, E2E-10 | — | selesai |
-| 10 | Ekspor Excel + ekspor asinkron dengan notifikasi tautan unduh | FR-LAP-07 | — | 2 hari |
+| 10 | ✅ Ekspor Excel + ekspor asinkron dengan notifikasi tautan unduh | FR-LAP-07 | — | selesai |
 
 ### Gelombang 3 — Portal & kualitas
 
@@ -485,6 +485,18 @@ mengurangi kebutuhan mengedit HTML.
 > (docs/11 §3). Gelombang 1 ≈ 8 hari; seluruh daftar ≈ 28 hari. **Gelombang 1 selesai
 > seluruhnya**, dan Gelombang 2 berjalan: butir 7, 8, dan 9 selesai, berikutnya butir 10.
 
+> **Butir 10 selesai — 26 Desember 2026.** Yang dihasilkan: ekspor Excel untuk
+> keempat laporan (sinkron, karena isinya rekap), ekspor data penduduk lewat
+> antrean beserta notifikasi tautan unduh, tabel `export_jobs`, perintah
+> `sid:prune-exports` beserta jadwalnya, dan halaman Laporan → Ekspor.
+>
+> Tiga hal yang ditemukan sambil mengerjakannya dan ikut ditutup: NIK 16 digit
+> yang ditulis sebagai angka DIBULATKAN oleh Excel (kini selalu TYPE_STRING);
+> izin yang dicabut setelah permintaan dibuat tetap akan menghasilkan berkas
+> bila job memercayai pemeriksaan saat permintaan (kini diperiksa ulang di
+> dalam antrean); dan lapisan flash hanya meneruskan kunci `status`/`warning`/
+> `error`, sehingga pesan `success`/`info` hilang tanpa jejak di layar.
+>
 > **Butir 14 dikerjakan lebih dahulu, di luar urutan gelombang — 26 Desember 2026.**
 > Alasannya satu: ia satu-satunya butir yang KEGAGALANNYA TIDAK TERLIHAT. Butir
 > 10–13 yang belum ada akan ditanyakan petugas pada hari pertama mereka

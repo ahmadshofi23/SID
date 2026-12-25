@@ -14,6 +14,7 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -65,7 +66,8 @@ final class ReportController extends Controller
     public function exportPopulation(
         ReportService $reports,
         ReportExporter $exporter,
-    ): StreamedResponse {
+        string $format = 'csv',
+    ): StreamedResponse|BinaryFileResponse {
         $this->authorize('laporan.ekspor');
 
         $data = $reports->population();
@@ -87,12 +89,14 @@ final class ReportController extends Controller
             }
         }
 
-        return $exporter->csv(
+        return $this->kirim(
+            $exporter, $format,
             'laporan_penduduk',
             'rekap-penduduk',
             ['Kelompok', 'Rincian', 'Jumlah', 'Laki-laki', 'Perempuan'],
             $rows,
             ['total_aktif' => $data['total']],
+            'Rekap Penduduk',
         );
     }
 
@@ -100,13 +104,15 @@ final class ReportController extends Controller
         Request $request,
         ReportService $reports,
         ReportExporter $exporter,
-    ): StreamedResponse {
+        string $format = 'csv',
+    ): StreamedResponse|BinaryFileResponse {
         $this->authorize('laporan.ekspor');
 
         [$from, $to] = $this->period($request, $reports);
         $data = $reports->mutations($from, $to);
 
-        return $exporter->csv(
+        return $this->kirim(
+            $exporter, $format,
             'laporan_mutasi',
             'rekap-mutasi',
             ['Jenis Mutasi', 'Jumlah'],
@@ -115,6 +121,7 @@ final class ReportController extends Controller
                 $data['per_jenis'],
             ),
             ['dari' => $data['dari'], 'sampai' => $data['sampai']],
+            'Rekap Mutasi',
         );
     }
 
@@ -122,13 +129,15 @@ final class ReportController extends Controller
         Request $request,
         ReportService $reports,
         ReportExporter $exporter,
-    ): StreamedResponse {
+        string $format = 'csv',
+    ): StreamedResponse|BinaryFileResponse {
         $this->authorize('laporan.ekspor');
 
         [$from, $to] = $this->period($request, $reports);
         $data = $reports->services($from, $to);
 
-        return $exporter->csv(
+        return $this->kirim(
+            $exporter, $format,
             'laporan_layanan',
             'rekap-layanan-surat',
             ['Kode', 'Jenis Surat', 'Total', 'Terbit', 'Ditolak', 'Rata-rata Jam', '% Tepat SLA'],
@@ -142,19 +151,22 @@ final class ReportController extends Controller
                 $data['per_jenis'],
             ),
             ['dari' => $data['dari'], 'sampai' => $data['sampai']],
+            'Rekap Layanan Surat',
         );
     }
 
     public function exportComplaints(
         ReportService $reports,
         ReportExporter $exporter,
-    ): StreamedResponse {
+        string $format = 'csv',
+    ): StreamedResponse|BinaryFileResponse {
         $this->authorize('laporan.ekspor');
         $this->authorize('pengaduan.lihat');
 
         $data = $reports->complaints();
 
-        return $exporter->csv(
+        return $this->kirim(
+            $exporter, $format,
             'laporan_pengaduan',
             'rekap-pengaduan',
             ['Status', 'Jumlah'],
@@ -163,7 +175,43 @@ final class ReportController extends Controller
                 $data['per_status'],
             ),
             ['terbuka' => $data['terbuka'], 'terlambat' => $data['terlambat']],
+            'Rekap Pengaduan',
         );
+    }
+
+    /**
+     * Satu titik yang memilih format — FR-LAP-07.
+     *
+     * Baris laporannya dibangun SEKALI dan dipakai kedua format. Menyalin
+     * pembangunan baris ke metode xlsx tersendiri berarti setiap perbaikan
+     * laporan harus diingat dua kali, dan salinan kedua akan tertinggal:
+     * ekspor Excel yang angkanya berbeda dari ekspor CSV untuk laporan yang
+     * sama adalah bentuk kesalahan yang tidak akan dipercaya siapa pun ketika
+     * akhirnya ditemukan.
+     *
+     * Format yang tidak dikenal menjadi 404, bukan diam-diam CSV: rute hanya
+     * mendaftarkan dua format, jadi nilai lain hanya mungkin datang dari URL
+     * yang dikarang sendiri.
+     *
+     * @param  list<string>  $headers
+     * @param  list<list<string|int|float|null>>  $rows
+     * @param  array<string, mixed>  $filters
+     */
+    private function kirim(
+        ReportExporter $exporter,
+        string $format,
+        string $reportName,
+        string $prefix,
+        array $headers,
+        array $rows,
+        array $filters,
+        string $sheetTitle,
+    ): StreamedResponse|BinaryFileResponse {
+        return match ($format) {
+            'csv' => $exporter->csv($reportName, $prefix, $headers, $rows, $filters),
+            'xlsx' => $exporter->xlsx($reportName, $prefix, $headers, $rows, $filters, $sheetTitle),
+            default => abort(404),
+        };
     }
 
     /* ======================== Buku administrasi ========================== */

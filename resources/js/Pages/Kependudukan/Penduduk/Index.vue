@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
-import { Head, Link, router } from '@inertiajs/vue3'
-import { Users, Plus, Search, FilterX, Download, Upload, Trash2 } from '@lucide/vue'
+import { Head, Link, router, useForm } from '@inertiajs/vue3'
+import {
+    Users, Plus, Search, FilterX, Download, Upload, Trash2, FileSpreadsheet,
+} from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import SelectField from '@/Components/SelectField.vue'
@@ -74,6 +76,25 @@ function exportUrl(): string {
     return `/kependudukan/penduduk-ekspor${query ? `?${query}` : ''}`
 }
 
+/* Ekspor besar tidak dapat diunduh langsung: di atas ambang NFR-PERF-08
+   permintaan sinkron berakhir sebagai gateway timeout tanpa berkas. Tombol
+   ini mengantrekannya, dan notifikasi membawa tautan unduhnya. */
+const antrean = useForm<{ format: string; region_id: string | null; gender: string | null; status: string | null }>({
+    format: 'xlsx',
+    region_id: null,
+    gender: null,
+    status: null,
+})
+
+function antrekanEkspor(): void {
+    antrean.transform((data) => ({
+        ...data,
+        region_id: regionId.value || null,
+        gender: gender.value || null,
+        status: status.value || null,
+    })).post('/laporan/ekspor', { preserveScroll: true, preserveState: true })
+}
+
 const aktif = () => props.statusCounts.aktif ?? 0
 const total = () => Object.values(props.statusCounts).reduce((a, b) => a + b, 0)
 </script>
@@ -111,6 +132,21 @@ const total = () => Object.values(props.statusCounts).reduce((a, b) => a + b, 0)
                 <AppButton v-if="can('penduduk.ekspor')" :href="exportUrl()">
                     <Download class="size-4" aria-hidden="true" />
                     Ekspor CSV
+                </AppButton>
+                <!-- Ekspor lewat antrean — FR-LAP-07, NFR-PERF-08.
+                     POST, bukan tautan: permintaan ini membuat berkas data
+                     pribadi di disk, dan hal itu tidak boleh terpicu oleh
+                     pemuatan ulang halaman atau tombol kembali. Saringan yang
+                     sedang aktif ikut terkirim, sehingga berkasnya berisi
+                     persis yang sedang dilihat di layar. -->
+                <AppButton
+                    v-if="can('penduduk.ekspor')"
+                    type="button"
+                    :loading="antrean.processing"
+                    @click="antrekanEkspor"
+                >
+                    <FileSpreadsheet class="size-4" aria-hidden="true" />
+                    Ekspor Excel (antrean)
                 </AppButton>
                 <AppButton v-if="can('penduduk.tambah')"
                            href="/kependudukan/penduduk/tambah" variant="primary">

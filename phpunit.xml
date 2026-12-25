@@ -29,6 +29,24 @@
         </include>
     </source>
     <php>
+        <!--
+            Batas memori proses uji.
+
+            Diukur, bukan ditebak: rangkaian penuh (675 uji) memuncak di 132 MB,
+            sementara batas bawaan PHP di mesin ini 128 MB. Selisih 4 MB itu
+            berarti BERKAS UJI APA PUN yang ditambahkan berikutnya akan
+            membunuh proses — dan ia mati pada uji yang kebetulan sedang
+            berjalan saat itu, bukan pada uji yang menambah memorinya. Gejala
+            yang ditimbulkannya menyesatkan: jejaknya menunjuk VolumeSeederTest,
+            yang sama sekali tidak bersalah.
+
+            256M memberi ruang yang jujur. Suite Volume memang menyemai ribuan
+            penduduk untuk uji NFR-PERF (docs/09 §4.4), jadi kebutuhan memorinya
+            nyata, bukan kebocoran. Kebocoran yang BENAR-BENAR ada sudah
+            ditutup terpisah: PhpSpreadsheet menahan ~2 MB tiap pemuatan berkas
+            tanpa disconnectWorksheets() (lihat SpreadsheetWriter).
+        -->
+        <ini name="memory_limit" value="256M"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>

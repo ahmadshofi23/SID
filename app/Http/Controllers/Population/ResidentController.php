@@ -345,9 +345,39 @@ final class ResidentController extends Controller
      * NIK penuh hanya disertakan bila pengguna punya izin khusus, dan setiap
      * ekspor tercatat di audit log beserta jumlah baris & saringannya.
      */
-    public function export(Request $request, ResidentExporter $exporter): StreamedResponse
-    {
+    /**
+     * Ekspor langsung — hanya selama datanya masih muat dalam satu permintaan.
+     *
+     * NFR-PERF-08 menetapkan ambangnya pada 5.000 baris. Di atas itu, yang
+     * terjadi bukan halaman lambat melainkan gateway timeout pada detik ke-60:
+     * tanpa berkas, tanpa pesan, dan petugas mengulanginya karena tidak ada
+     * yang memberi tahu bahwa percobaan pertama masih berjalan.
+     *
+     * Permintaan besar di sini DITOLAK dengan penjelasan, bukan diam-diam
+     * diantrekan. Rute ini GET — ia dapat terpicu pemuatan ulang halaman dan
+     * tombol kembali — sedangkan mengantrekan ekspor berarti membuat berkas
+     * data pribadi di disk. Pengantrean punya rutenya sendiri yang POST
+     * (laporan.ekspor.store), dan halaman ini menyediakan tombolnya.
+     */
+    public function export(
+        Request $request,
+        ResidentExporter $exporter,
+        ResidentRepository $residents,
+    ): StreamedResponse|RedirectResponse {
         $this->authorize('penduduk.ekspor');
+
+        $ambang = (int) config('sid.exports.async_threshold');
+        $jumlah = $residents->countAll();
+
+        if ($jumlah > $ambang) {
+            return back()->with('warning', sprintf(
+                'Data yang diekspor %s baris, di atas batas %s baris untuk unduhan langsung. '
+                .'Gunakan tombol "Ekspor lewat antrean" — berkasnya dibuat di latar belakang '
+                .'dan Anda diberi tahu lewat notifikasi begitu siap.',
+                number_format($jumlah, 0, ',', '.'),
+                number_format($ambang, 0, ',', '.'),
+            ));
+        }
 
         return $exporter->stream(
             $request->only(['region_id', 'gender', 'status']),

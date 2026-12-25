@@ -113,6 +113,33 @@ return [
         'escalation_stale_minutes' => (int) env('SID_HEALTH_ESCALATION_STALE', 4 * 24 * 60),
     ],
 
+    /*
+    |--------------------------------------------------------------------------
+    | Ekspor (FR-LAP-07, NFR-PERF-08)
+    |--------------------------------------------------------------------------
+    */
+    'exports' => [
+        /*
+         * Ambang asinkron — NFR-PERF-08 menuliskannya: di atas 5.000 baris,
+         * ekspor tidak dikerjakan di dalam permintaan HTTP. Yang terjadi bila
+         * dipaksakan bukan halaman lambat melainkan gateway timeout pada detik
+         * ke-60: tanpa berkas, tanpa pesan, dan petugas mencobanya lagi karena
+         * tidak ada yang memberi tahu bahwa percobaan pertama masih berjalan.
+         */
+        'async_threshold' => (int) env('SID_EXPORT_ASYNC_THRESHOLD', 5000),
+
+        /*
+         * Masa simpan berkas hasil ekspor. Tiga hari, bukan selamanya: berkas
+         * ini memuat data pribadi ribuan warga, dan setiap salinan yang
+         * tertinggal adalah tempat kebocoran yang bertambah sendiri tanpa ada
+         * yang menyadarinya (pola yang sama dengan R-20 untuk berkas impor).
+         *
+         * Cukup panjang untuk melewati akhir pekan, cukup pendek untuk tidak
+         * menjadi arsip bayangan di samping basis data.
+         */
+        'retention_days' => (int) env('SID_EXPORT_RETENTION_DAYS', 3),
+    ],
+
     'stats_small_cell_threshold' => 5,
 
     /*

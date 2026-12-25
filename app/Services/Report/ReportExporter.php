@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Report;
 
 use App\Services\Audit\AuditLogger;
+use Symfony\Component\HttpFoundation\BinaryFileResponse;
 use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
@@ -32,7 +33,10 @@ use Symfony\Component\HttpFoundation\StreamedResponse;
  */
 final class ReportExporter
 {
-    public function __construct(private readonly AuditLogger $audit) {}
+    public function __construct(
+        private readonly AuditLogger $audit,
+        private readonly SpreadsheetWriter $writer,
+    ) {}
 
     /**
      * @param  list<string>  $headers
@@ -80,5 +84,50 @@ final class ReportExporter
             // HTML bila suatu saat ada sel yang diawali tanda kurung sudut.
             'X-Content-Type-Options' => 'nosniff',
         ]);
+    }
+
+    /**
+     * Ekspor Excel — FR-LAP-07 ("semua laporan dapat diekspor Excel & PDF").
+     *
+     * SINKRON, dan itu benar untuk laporan: isinya rekap, puluhan baris, bukan
+     * ribuan (lihat keterangan kelas). Ekspor yang BESAR — satu baris per warga
+     * — berjalan lewat antrean, dan ambangnya ditetapkan NFR-PERF-08; lihat
+     * App\Jobs\GenerateExport.
+     *
+     * Berkas xlsx tidak dapat dialirkan seperti CSV: formatnya adalah arsip ZIP
+     * yang daftar isinya baru diketahui setelah seluruh isi ditulis. Jadi ia
+     * ditulis ke berkas sementara lebih dahulu, lalu dikirim dan dihapus.
+     *
+     * @param  list<string>  $headers
+     * @param  list<list<string|int|float|null>>  $rows
+     * @param  array<string, mixed>  $filters
+     */
+    public function xlsx(
+        string $reportName,
+        string $filenamePrefix,
+        array $headers,
+        array $rows,
+        array $filters = [],
+        string $sheetTitle = 'Data',
+    ): BinaryFileResponse {
+        // Dicatat sebelum berkasnya dibangun, dengan alasan yang sama seperti
+        // pada csv(): unduhan yang gagal di tengah tetap harus meninggalkan
+        // jejak bahwa data pernah diminta keluar.
+        $this->audit->logExport($reportName, count($rows), [...$filters, 'format' => 'xlsx']);
+
+        $tmp = tempnam(sys_get_temp_dir(), 'sid-xlsx-');
+
+        if ($tmp === false) {
+            throw new \RuntimeException('Tidak dapat membuat berkas sementara untuk ekspor Excel.');
+        }
+
+        $this->writer->xlsx($tmp, $headers, $rows, $sheetTitle);
+
+        $filename = sprintf('%s-%s.xlsx', $filenamePrefix, now()->format('Ymd-His'));
+
+        return response()->download($tmp, $filename, [
+            'Content-Type' => 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+            'X-Content-Type-Options' => 'nosniff',
+        ])->deleteFileAfterSend();
     }
 }

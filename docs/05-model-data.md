@@ -972,6 +972,20 @@ CREATE TABLE settings (
 > `key` adalah kata kunci MySQL — **wajib** ditulis dalam *backtick*. Bila ingin
 > menghindarinya, ubah nama kolom menjadi `setting_key`.
 
+> **Tabel operasional tidak diturunkan DDL-nya di dokumen ini.** `import_jobs`
+> (FR-PDK-11) dan `export_jobs` (FR-LAP-07) menyimpan *pekerjaan*, bukan data
+> desa: bentuknya mengikuti kode yang menjalankannya dan berubah bersamanya,
+> sehingga satu-satunya definisi yang boleh dipercaya adalah migrasinya
+> (`database/migrations/`). Menyalinnya ke sini akan menghasilkan salinan kedua
+> yang berbeda dalam beberapa sprint — dan DDL di dokumen ini masih berdialek
+> MySQL, sementara mesin yang berjalan adalah PostgreSQL (KEP-022).
+>
+> Yang perlu diketahui tentang keduanya di tingkat model data: berkas hasilnya
+> memuat data pribadi, keduanya punya masa simpan (7 hari untuk impor lewat
+> R-20, 3 hari untuk ekspor), dan yang dihapus setelah masa itu adalah
+> BERKASNYA — barisnya tetap tinggal sebagai riwayat siapa memasukkan dan siapa
+> mengeluarkan data apa.
+
 ### 3.7 Tabel Referensi (`ref_*`)
 
 Pola seragam untuk 12 tabel referensi:

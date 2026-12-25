@@ -2,7 +2,7 @@
 import { computed, ref, watch } from 'vue'
 import { Head, router } from '@inertiajs/vue3'
 import {
-    Download, FileText, Users, ArrowRightLeft, Mail, Megaphone, Info,
+    Download, FileText, FileSpreadsheet, Users, ArrowRightLeft, Mail, Megaphone, Info,
 } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -99,10 +99,16 @@ function rataJam(jam: number | null): string {
                             {{ nf.format(penduduk.total) }} penduduk aktif.
                         </p>
                     </div>
-                    <AppButton v-if="izin.ekspor" size="sm" href="/laporan/penduduk.csv" external>
-                        <Download class="size-4" aria-hidden="true" />
-                        Unduh CSV
-                    </AppButton>
+                    <div v-if="izin.ekspor" class="flex flex-wrap gap-2">
+                        <AppButton size="sm" href="/laporan/penduduk.xlsx" external>
+                            <FileSpreadsheet class="size-4" aria-hidden="true" />
+                            Unduh Excel
+                        </AppButton>
+                        <AppButton size="sm" variant="ghost" href="/laporan/penduduk.csv" external>
+                            <Download class="size-4" aria-hidden="true" />
+                            CSV
+                        </AppButton>
+                    </div>
                 </div>
 
                 <h3 class="mb-2 text-sm font-medium">Per wilayah</h3>
@@ -157,9 +163,19 @@ function rataJam(jam: number | null): string {
                         </p>
                     </div>
                     <div class="flex flex-wrap gap-2">
-                        <AppButton v-if="izin.ekspor" size="sm" :href="`/laporan/mutasi.csv?${q}`" external>
+                        <AppButton v-if="izin.ekspor" size="sm" :href="`/laporan/mutasi.xlsx?${q}`" external>
+                            <FileSpreadsheet class="size-4" aria-hidden="true" />
+                            Unduh Excel
+                        </AppButton>
+                        <AppButton
+                            v-if="izin.ekspor"
+                            size="sm"
+                            variant="ghost"
+                            :href="`/laporan/mutasi.csv?${q}`"
+                            external
+                        >
                             <Download class="size-4" aria-hidden="true" />
-                            Unduh CSV
+                            CSV
                         </AppButton>
                         <AppButton size="sm" :href="`/laporan/buku-mutasi.pdf?${q}`" external>
                             <FileText class="size-4" aria-hidden="true" />
@@ -188,10 +204,16 @@ function rataJam(jam: number | null): string {
                             dari {{ nf.format(layanan.sla.total) }} surat selesai.
                         </p>
                     </div>
-                    <AppButton v-if="izin.ekspor" size="sm" :href="`/laporan/layanan.csv?${q}`" external>
-                        <Download class="size-4" aria-hidden="true" />
-                        Unduh CSV
-                    </AppButton>
+                    <div v-if="izin.ekspor" class="flex flex-wrap gap-2">
+                        <AppButton size="sm" :href="`/laporan/layanan.xlsx?${q}`" external>
+                            <FileSpreadsheet class="size-4" aria-hidden="true" />
+                            Unduh Excel
+                        </AppButton>
+                        <AppButton size="sm" variant="ghost" :href="`/laporan/layanan.csv?${q}`" external>
+                            <Download class="size-4" aria-hidden="true" />
+                            CSV
+                        </AppButton>
+                    </div>
                 </div>
 
                 <div class="overflow-x-auto">
@@ -252,10 +274,16 @@ function rataJam(jam: number | null): string {
                             </span>
                         </p>
                     </div>
-                    <AppButton v-if="izin.ekspor" size="sm" href="/laporan/pengaduan.csv" external>
-                        <Download class="size-4" aria-hidden="true" />
-                        Unduh CSV
-                    </AppButton>
+                    <div v-if="izin.ekspor" class="flex flex-wrap gap-2">
+                        <AppButton size="sm" href="/laporan/pengaduan.xlsx" external>
+                            <FileSpreadsheet class="size-4" aria-hidden="true" />
+                            Unduh Excel
+                        </AppButton>
+                        <AppButton size="sm" variant="ghost" href="/laporan/pengaduan.csv" external>
+                            <Download class="size-4" aria-hidden="true" />
+                            CSV
+                        </AppButton>
+                    </div>
                 </div>
 
                 <BarChart

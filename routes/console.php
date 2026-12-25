@@ -46,6 +46,18 @@ Schedule::command('sid:prune-import-files')
     ->withoutOverlapping();
 
 /*
+ * Berkas ekspor dihapus setelah masa simpannya habis — FR-LAP-07.
+ *
+ * Jam 02.45, setelah pembersihan berkas impor: keduanya menghapus salinan data
+ * pribadi dari disk, dan menjalankannya berdekatan membuat satu-satunya waktu
+ * di mana berkas-berkas itu ada menjadi sependek mungkin.
+ */
+Schedule::command('sid:prune-exports')
+    ->dailyAt('02:45')
+    ->name('bersihkan-berkas-ekspor')
+    ->withoutOverlapping();
+
+/*
  * Eskalasi pengaduan yang melewati SLA — FR-PGD-06.
  *
  * Pagi hari kerja, satu kali: notifikasi eskalasi yang datang tengah malam
