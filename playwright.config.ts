@@ -120,7 +120,7 @@ export default defineConfig({
          * akan menghapus `sid_desa` milik pengembang, dan kerusakan itu tidak
          * dapat dibatalkan.
          */
-        command: `${PHP} artisan migrate:fresh --force --seed`
+        command: `${PHP} artisan migrate:fresh --force --seed --no-ansi`
             + ` && ${PHP} artisan serve --host=127.0.0.1 --port=${PORT}`,
         url: BASE_URL,
         reuseExistingServer: false,

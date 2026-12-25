@@ -26,9 +26,23 @@ const ENV = {
     CACHE_STORE: 'file',
 }
 
-/** Jalankan artisan pada basis data uji; keluarannya dikembalikan apa adanya. */
+/**
+ * Jalankan artisan pada basis data uji; keluarannya dikembalikan apa adanya.
+ *
+ * `--no-ansi` BUKAN kerapian. GitHub Actions menyalakan dukungan warna, dan
+ * Symfony Console ikut mewarnai keluarannya di sana meski tidak ada terminal
+ * sungguhan. Kode TOTP yang di mesin sendiri terbaca "561880" menjadi
+ * "\u001b[32;1m561880\u001b[0m" di CI — dan pencarian `\b\d{6}\b` gagal karena
+ * huruf "m" di depan angka menghapus batas kata. Gejalanya: uji lulus di mesin
+ * siapa pun dan hanya gagal di CI, dengan pesan yang menyebutkan keluaran yang
+ * jelas-jelas memuat kodenya.
+ */
 export function artisan(args: string[]): string {
-    return execFileSync(PHP, ['artisan', ...args], { env: ENV, encoding: 'utf8', stdio: 'pipe' })
+    return execFileSync(PHP, ['artisan', ...args, '--no-ansi'], {
+        env: ENV,
+        encoding: 'utf8',
+        stdio: 'pipe',
+    })
 }
 
 /**
@@ -92,7 +106,7 @@ const kodeTerpakai = new Set<string>()
 export function kodeTotp(email: string): string {
     const ambil = (): string => {
         const keluaran = artisan(['sid:totp', email])
-        const cocok = keluaran.match(/\b\d{6}\b/)
+        const cocok = keluaran.match(/(?<!\d)\d{6}(?!\d)/)
 
         if (cocok === null) {
             throw new Error(`Kode TOTP untuk ${email} tidak ditemukan pada keluaran: ${keluaran}`)

@@ -646,6 +646,17 @@ ketergantungannya.
 > sama sekali. Penyiapan basis data karena itu menjadi bagian dari PERINTAH
 > server (`migrate:fresh --seed && artisan serve`), dan globalSetup dihapus.
 >
+> **Dua jebakan lagi, keduanya hanya muncul di CI.** (a) `sid:generate-pii-keys`
+> hanya MENCETAK kunci untuk disalin manusia — ia tidak menulis `.env`; di
+> ci.yml hal itu tidak terasa karena PHPUnit mengambil kuncinya dari
+> phpunit.xml, tetapi server sungguhan berhenti pada penduduk pertama.
+> (b) GitHub Actions menyalakan dukungan warna, sehingga Symfony mewarnai
+> keluaran artisan meski tanpa terminal: kode TOTP "561880" menjadi
+> "\e[32;1m561880\e[0m", dan pencarian `\b\d{6}\b` gagal karena huruf "m" di
+> depan angka menghapus batas kata. Keduanya adalah bentuk kegagalan yang paling
+> mahal — lulus di mesin siapa pun, gagal hanya di CI — dan keduanya kini
+> ditutup dengan `--no-ansi` serta penulisan kunci yang sebenarnya.
+>
 > **Sepuluh skenario sisanya belum otomatis.** Urutan berikutnya yang masuk akal:
 > E2E-07 (pengaduan anonim — janji privasi RULE-09), E2E-11 (katalog 8 surat
 > bawaan), lalu E2E-05 dan E2E-13 yang sama-sama tentang data kematian keluar
