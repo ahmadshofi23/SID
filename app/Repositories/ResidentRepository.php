@@ -34,6 +34,25 @@ final class ResidentRepository extends GuardedRepository
      * @param  Builder<Resident>  $query
      * @return Builder<Resident>
      */
+    /**
+     * Berapa baris yang masih memakai sebuah kode referensi — FR-ADM-09.
+     *
+     * Dipakai layar kelola tabel referensi untuk memutuskan apakah sebuah kode
+     * masih boleh dihapus. Kolomnya ditentukan pemanggil dari peta tetap di ReferenceService, bukan dari masukan pengguna.
+     *
+     * Lewat scoped(), seperti setiap pembacaan lain di kelas ini. Konsekuensinya
+     * disebut terang-terangan: bagi pengguna yang dibatasi wilayah, angka ini
+     * HANYA menghitung wilayahnya — sehingga sebuah kode bisa tampak tidak
+     * terpakai padahal masih dipakai dusun sebelah. Karena itu
+     * ReferenceService menolak melayani pengguna yang dibatasi wilayah, dan
+     * tidak bersandar pada kenyataan bahwa izin `pengaturan.ubah` kebetulan
+     * hanya dimiliki Admin Desa.
+     */
+    public function countByCode(string $column, string $code): int
+    {
+        return $this->scoped()->where($column, $code)->count();
+    }
+
     protected function applyScope(Builder $query): Builder
     {
         return ResidentScopeFilter::apply($query, $this->scope);

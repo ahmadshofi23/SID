@@ -18,7 +18,7 @@ Kebutuhan berprioritas M/S di docs/03 yang belum punya implementasi.
 | FR-ADM-01..03 Kelola pengguna & peran, nonaktifkan, cabut sesi | ✅ **Selesai** (§4 Gelombang 1 butir 1) | Lihat catatan di bawah tabel |
 | FR-ADM-06 Pengaturan umum (pola nomor, mode penghitung, SLA pengaduan) | ✅ **Selesai** (§4 Gelombang 1 butir 2) | Lihat catatan di bawah tabel |
 | FR-ADM-07 Profil & perangkat desa | ✅ **Selesai** (§4 Gelombang 1 butir 6) | Prasyarat §1.3 butir tanda tangan/stempel |
-| FR-ADM-09 Tabel referensi | Hanya lewat seeder | |
+| FR-ADM-09 Tabel referensi | ✅ **Selesai** (§4 Gelombang 3 butir 13) | `/pengaturan/referensi`; kode tetap, nonaktif menggantikan hapus |
 | FR-ADM-10 Pencadangan | Skrip docs/10 §6.2 dan `docker-compose.prod.yml` **tidak ada di repo** | `scripts/` hanya berisi pembangkit ikon |
 | FR-AUT-07 Daftar sesi aktif & keluarkan semua perangkat | ✅ **Selesai** (§4 Gelombang 1 butir 3) | Daftar perangkat hanya pada driver sesi `database` — lihat catatan |
 | Halaman akun (docs/07 §2.2 `/warga/profil`) | ✅ **Selesai** — `/akun`, satu layar untuk semua peran | |
@@ -471,9 +471,36 @@ ketergantungannya.
 |---|-------|---------|-----------|
 | 11 | Unduhan dokumen publik & galeri | FR-PRT-07, 06 | 3 hari |
 | 12 | Pencarian isi portal | FR-PRT-09 | 1 hari |
-| 13 | Pengelolaan tabel referensi | FR-ADM-09 | 1,5 hari |
+| 13 | ✅ Pengelolaan tabel referensi | FR-ADM-09 | selesai |
 | 14 | ✅ Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | selesai |
 | 15 | Uji E2E peramban untuk E2E-01, 02, 06 (paling akhir, setelah fitur stabil) | docs/09 §4.4 | 3 hari |
+
+> **Butir 13 — dikerjakan 26 Desember 2026.** Dua belas tabel `ref_*` kini dapat
+> dikelola dari `/pengaturan/referensi` (`pengaturan.lihat` untuk membaca,
+> `pengaturan.ubah` untuk mengubah), dan tiga batas dipasang karena nilai
+> referensi tersimpan DI DALAM baris penduduk sebagai kode, tanpa foreign key
+> ke `ref_*` (docs/05 §3.7):
+>
+> 1. **Kode tidak dapat diubah** setelah dibuat — mengubahnya tidak memindahkan
+>    satu baris penduduk pun, hanya membuat semuanya menunjuk kode yang tidak
+>    ada lagi. Yang dapat diperbaiki adalah namanya.
+> 2. **Kode yang masih dipakai tidak dapat dihapus.** Jumlah pemakaiannya
+>    ditampilkan per baris, dihitung lewat lapis repository (tabel penduduk,
+>    keluarga, dan pengaduan dijaga). Kategori aset desa belum punya tabel
+>    (Fase 2), jadi pemakaiannya dilaporkan "belum dihitung" dan penghapusannya
+>    ditahan — bukan dianggap nol.
+> 3. **Menonaktifkan adalah jalan keluarnya**, dan itu memaksa satu perbaikan
+>    pada `ReferenceData`: `labels()` dahulu memakai daftar yang menyaring
+>    `is_active`, sehingga menonaktifkan satu agama akan mengubah kata "Islam"
+>    menjadi `islam` di setiap daftar penduduk, ekspor, dan PDF surat — tanpa
+>    galat, dan tanpa ada yang menghubungkannya dengan tombol yang baru
+>    ditekan. Kini pilihan formulir memakai `get()` (aktif saja) dan
+>    penerjemahan label memakai `all()` (termasuk nonaktif).
+>
+> Pengelolaan juga ditolak bagi pengguna yang dibatasi wilayah: angka
+> pemakaiannya hanya menghitung wilayahnya sendiri, sehingga penjagaan nomor 2
+> akan melemah diam-diam. Ditulis di layanan, bukan dibiarkan bersandar pada
+> matriks RBAC yang dapat berubah.
 
 **Sengaja ditaruh rendah:** editor WYSIWYG template dan pencarian toleran salah
 ketik. Keduanya kenyamanan, bukan penghalang; katalog 22 template bawaan sudah

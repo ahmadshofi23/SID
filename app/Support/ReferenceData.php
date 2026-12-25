@@ -32,7 +32,11 @@ final class ReferenceData
     ];
 
     /**
-     * Satu jenis referensi sebagai kode => nama.
+     * Satu jenis referensi sebagai kode => nama — HANYA yang aktif.
+     *
+     * Dipakai untuk PILIHAN di formulir: kode yang dinonaktifkan tidak boleh
+     * dapat dipilih lagi. Untuk MENAMPILKAN nilai yang sudah tersimpan, pakai
+     * all() — lihat alasannya di sana.
      *
      * @return array<string, string>
      */
@@ -59,7 +63,47 @@ final class ReferenceData
     }
 
     /**
+     * Satu jenis referensi sebagai kode => nama, TERMASUK yang nonaktif.
+     *
+     * MENGAPA INI ADA, dan mengapa labels() memakainya alih-alih get():
+     * menonaktifkan sebuah kode berarti "tidak boleh dipilih lagi", BUKAN
+     * "tidak pernah ada". Ribuan baris penduduk masih menyimpan kode itu, dan
+     * bila penerjemahan label ikut menyaring is_active, maka pada detik Admin
+     * Desa menonaktifkan satu agama, kata "Islam" berubah menjadi `islam` di
+     * setiap daftar penduduk, setiap ekspor, dan setiap PDF surat yang
+     * menyebutkannya.
+     *
+     * Tidak ada galat yang muncul, tidak ada yang menghubungkannya dengan
+     * tombol yang baru saja ditekan, dan satu-satunya gejalanya adalah
+     * dokumen resmi desa yang tiba-tiba memuat kode mentah.
+     *
+     * @return array<string, string>
+     */
+    public static function all(string $type): array
+    {
+        $table = self::TABLES[$type] ?? null;
+
+        if ($table === null) {
+            return [];
+        }
+
+        /** @var array<string, string> $items */
+        $items = Cache::remember(
+            "ref.all.{$type}",
+            now()->addDay(),
+            fn (): array => DB::table($table)
+                ->orderBy('sort_order')
+                ->pluck('name', 'code')
+                ->all()
+        );
+
+        return $items;
+    }
+
+    /**
      * Seluruh referensi, untuk menerjemahkan kode menjadi label saat menampilkan.
+     *
+     * Memakai all(), bukan get(): lihat alasannya di atas.
      *
      * @return array<string, array<string, string>>
      */
@@ -68,10 +112,21 @@ final class ReferenceData
         $all = [];
 
         foreach (array_keys(self::TABLES) as $type) {
-            $all[$type] = self::get($type);
+            $all[$type] = self::all($type);
         }
 
         return $all;
+    }
+
+    /** @return list<string> */
+    public static function types(): array
+    {
+        return array_keys(self::TABLES);
+    }
+
+    public static function tableFor(string $type): ?string
+    {
+        return self::TABLES[$type] ?? null;
     }
 
     /** @return array<string, array<string, string>> */
@@ -107,10 +162,19 @@ final class ReferenceData
         ];
     }
 
+    /**
+     * Kedua kunci cache dibuang, bukan satu.
+     *
+     * Melupakan `ref.all.*` saja akan membuat formulir tetap menawarkan kode
+     * yang baru dinonaktifkan selama sehari penuh; melupakan `ref.*` saja akan
+     * membuat nama yang baru diperbaiki tetap tampil salah di setiap layar.
+     * Keduanya adalah bentuk "perubahannya tidak tersimpan" di mata petugas.
+     */
     public static function forget(): void
     {
         foreach (array_keys(self::TABLES) as $type) {
             Cache::forget("ref.{$type}");
+            Cache::forget("ref.all.{$type}");
         }
     }
 }

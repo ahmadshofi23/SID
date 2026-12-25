@@ -1020,6 +1020,21 @@ Nilai awal diisi lewat *seeder* mengikuti kode Dukcapil/BPS:
 > di ekspor Excel, laporan, dan API. Kode yang terbaca manusia (`islam`, `kepala_keluarga`)
 > membuat data dapat dipahami tanpa *join*, dan mencegah kesalahan pemetaan saat impor.
 
+> **Akibat dari tidak adanya foreign key ke `ref_*` (FR-ADM-09).** Kode referensi
+> tersimpan sebagai string di dalam baris `residents`, `families`, `complaints`,
+> dan `posts`, tanpa *foreign key* — basis data tidak akan menolak penghapusan
+> kode yang masih dipakai, dan akibatnya baru terlihat berbulan-bulan kemudian
+> sebagai kolom "Agama" yang kosong di laporan. Karena itu seluruh penjagaannya
+> ada di aplikasi (`App\Services\Admin\ReferenceService`, layar
+> `/pengaturan/referensi`): kode tidak dapat diubah setelah dibuat, kode yang
+> masih dipakai tidak dapat dihapus, dan menonaktifkan adalah jalan keluarnya.
+>
+> `is_active` karenanya berarti "tidak dapat DIPILIH lagi", bukan "tidak pernah
+> ada": `ReferenceData::get()` (pilihan formulir) menyaringnya, sedangkan
+> `ReferenceData::all()` (penerjemahan label untuk data lama) tidak. Menyatukan
+> keduanya akan membuat satu klik menonaktifkan mengubah "Islam" menjadi `islam`
+> di setiap daftar, ekspor, dan PDF surat — tanpa satu pun galat.
+
 ---
 
 ## 4. Statistik: Tabel Ringkasan (pengganti *materialized view*)

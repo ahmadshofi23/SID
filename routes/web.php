@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\OfficialController;
+use App\Http\Controllers\Admin\ReferenceController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VillageProfileController;
@@ -858,6 +859,30 @@ Route::middleware('auth')->group(function (): void {
         ->middleware('izin:pengaturan.lihat')->name('penomoran.pratinjau');
     Route::post('pengaturan/penomoran', [SettingsController::class, 'update'])
         ->middleware('izin:pengaturan.ubah')->name('penomoran.update');
+
+    /* ----------------- Kelola tabel referensi (Sprint 8) ----------------
+     | FR-ADM-09. Dua belas tabel `ref_*` (docs/05 §3.7) yang sebelumnya
+     | hanya dapat diubah lewat seeder: menambah satu jenis pekerjaan berarti
+     | menyunting kode, membuat migrasi, dan merilis ulang aplikasi —
+     | pekerjaan pengembang untuk keputusan yang sepenuhnya milik desa.
+     |
+     | Pemisahan izinnya sama dengan penomoran surat: `pengaturan.lihat`
+     | untuk membaca, `pengaturan.ubah` untuk mengubah.
+     |
+     | KODE ADA DI URL, BUKAN DI BADAN PERMINTAAN, dan itu disengaja: kode
+     | tidak pernah dapat diubah, hanya nama/urutan/keaktifannya. Kode
+     | tersimpan di dalam ribuan baris penduduk tanpa foreign key, sehingga
+     | mengubahnya tidak memindahkan satu baris pun — ia hanya membuat
+     | semuanya menunjuk kode yang tidak ada lagi.
+     */
+    Route::get('pengaturan/referensi', [ReferenceController::class, 'index'])
+        ->middleware('izin:pengaturan.lihat')->name('referensi.index');
+    Route::post('pengaturan/referensi', [ReferenceController::class, 'store'])
+        ->middleware('izin:pengaturan.ubah')->name('referensi.store');
+    Route::put('pengaturan/referensi/{code}', [ReferenceController::class, 'update'])
+        ->middleware('izin:pengaturan.ubah')->name('referensi.update');
+    Route::delete('pengaturan/referensi/{code}', [ReferenceController::class, 'destroy'])
+        ->middleware('izin:pengaturan.ubah')->name('referensi.destroy');
 
     /* ------------------ Kelola pengguna & peran (Sprint 8) --------------
      | FR-ADM-01, FR-ADM-02, FR-ADM-03.

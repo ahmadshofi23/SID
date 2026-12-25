@@ -6,6 +6,7 @@ import {
     ChartColumn, ShieldAlert, Upload, Mail, FileCheck, Archive, Settings2,
     Menu, X, Sun, Moon, LogOut, ShieldCheck, Search, Newspaper, Globe, UserCheck,
     Megaphone, FileText, Landmark, BookUser, UsersRound, Hash, CircleUser, FilePen,
+    Table,
 } from '@lucide/vue'
 import { usePageData } from '@/composables/usePage'
 import { useTheme } from '@/composables/useTheme'
@@ -194,6 +195,14 @@ const groups = computed<NavGroup[]>(() => [
              */
             { label: 'Penomoran & SLA', route: '/pengaturan/penomoran',
               pattern: '/pengaturan/penomoran', icon: Hash,
+              show: can('pengaturan.lihat') },
+            /*
+             * Tabel Referensi juga `pengaturan.lihat`: daftar pilihan yang
+             * muncul di formulir adalah aturan yang berlaku, dan Kepala Desa
+             * maupun Pengawas berhak membacanya tanpa dapat mengubahnya.
+             */
+            { label: 'Tabel Referensi', route: '/pengaturan/referensi',
+              pattern: '/pengaturan/referensi', icon: Table,
               show: can('pengaturan.lihat') },
             { label: 'Verifikasi Warga', route: '/pengaturan/verifikasi-warga',
               pattern: '/pengaturan/verifikasi-warga', icon: UserCheck,
