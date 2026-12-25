@@ -45,8 +45,11 @@
         <env name="PDF_DRIVER" value="fake"/>
         <env name="PDF_DISK" value="local"/>
         <env name="MAIL_MAILER" value="array"/>
-        <env name="DB_CONNECTION" value="mysql"/>
+        <env name="DB_CONNECTION" value="pgsql"/>
         <env name="DB_DATABASE" value="sid_desa_test"/>
+        <!-- Koneksi pgsql membaca PG_DATABASE lebih dulu; tanpa baris ini
+             uji berjalan di basis data pengembangan. -->
+        <env name="PG_DATABASE" value="sid_desa_test"/>
         <env name="AUTH_CHECK_BREACHED_PASSWORDS" value="false"/>
         <!-- Kunci tetap untuk pengujian; TIDAK PERNAH dipakai di produksi. -->
         <env name="PII_ENCRYPTION_KEY" value="base64:dGVzdGluZy1vbmx5LWtleS0zMi1ieXRlcy1sb25nISE="/>

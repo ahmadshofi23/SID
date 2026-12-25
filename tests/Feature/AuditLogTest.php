@@ -6,6 +6,7 @@ namespace Tests\Feature;
 
 use App\Models\AuditLog;
 use App\Models\Role;
+use App\Models\VillageProfile;
 use App\Services\Audit\AuditLogger;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
@@ -139,7 +140,7 @@ final class AuditLogTest extends TestCase
      * Karena itu ini uji kegagalan rilis, bukan kenyamanan.
      */
     #[Test]
-    #[TestDox('Urutan kunci JSON yang diubah MySQL tidak membuat rantai terlihat rusak')]
+    #[TestDox('Urutan kunci JSON yang diubah basis data tidak membuat rantai terlihat rusak')]
     public function urutan_kunci_json_tidak_merusak_rantai(): void
     {
         $logger = app(AuditLogger::class);
@@ -156,13 +157,37 @@ final class AuditLogTest extends TestCase
 
         $raw = (string) DB::table('audit_logs')->orderByDesc('id')->value('changes');
 
-        $this->assertStringStartsWith(
-            '{"tiket"',
-            $raw,
-            'Prakondisi uji: MySQL harus benar-benar mengurutkan ulang kuncinya. '
-            .'Bila tidak, uji ini tidak lagi menguji apa pun — bentuk mentahnya: '
-            .$raw
-        );
+        /*
+         * Prakondisi, dan bentuknya berbeda per mesin.
+         *
+         * MySQL menyimpan JSON dalam bentuk kanoniknya sendiri, sehingga kunci
+         * yang ditulis tidak urut PASTI kembali terurut — itulah bahaya yang
+         * memicu KEP-020, dan prakondisinya adalah memastikan bahaya itu benar
+         * terjadi. PostgreSQL dengan tipe `json` menyimpan teksnya apa adanya,
+         * jadi di sana bahaya yang sama tidak pernah muncul.
+         *
+         * Keduanya diperiksa, bukan dilewati salah satu: bila PostgreSQL suatu
+         * hari mulai mengurutkan ulang (misalnya kolomnya dipindahkan ke
+         * `jsonb`), uji ini berbunyi, dan rumus kanonik KEP-020 harus
+         * diperiksa ulang sebelum perubahan itu dilanjutkan.
+         */
+        if (DB::getDriverName() === 'pgsql') {
+            $this->assertStringStartsWith(
+                '{"nomor_surat"',
+                $raw,
+                'Prakondisi uji: PostgreSQL tipe `json` harus menyimpan urutan kunci '
+                .'apa adanya. Bila berubah, tinjau ulang rumus kanonik KEP-020 — '
+                .'bentuk mentahnya: '.$raw
+            );
+        } else {
+            $this->assertStringStartsWith(
+                '{"tiket"',
+                $raw,
+                'Prakondisi uji: MySQL harus benar-benar mengurutkan ulang kuncinya. '
+                .'Bila tidak, uji ini tidak lagi menguji apa pun — bentuk mentahnya: '
+                .$raw
+            );
+        }
 
         $result = $logger->verifyChain();
 
@@ -171,6 +196,47 @@ final class AuditLogTest extends TestCase
             'Baris yang tidak pernah disentuh siapa pun dilaporkan rusak hanya '
             .'karena MySQL mengurutkan ulang kunci JSON-nya. Alarm Sev-1 yang '
             .'berbunyi atas data jujur akan diabaikan.'
+        );
+    }
+
+    #[Test]
+    #[TestDox('Entitas ber-id pendek tidak membuat rantai dilaporkan rusak')]
+    public function id_entitas_lebih_pendek_dari_36_karakter_tetap_terverifikasi(): void
+    {
+        $logger = app(AuditLogger::class);
+
+        /*
+         * `village_profile` ber-id "1" — satu-satunya entitas dalam sistem ini
+         * yang id-nya bukan UUID, dan karena itu satu-satunya yang pernah
+         * memperlihatkan cacat ini.
+         *
+         * `audit_logs.entity_id` adalah CHAR(36). PostgreSQL mengembalikan
+         * kolom CHAR tepat 36 karakter, lengkap dengan spasi penyangga, sedang
+         * MySQL membuangnya. Tanpa pengkanonikan, baris yang ditulis sebagai
+         * "1" dibaca kembali sebagai "1" + 35 spasi, dan hash verifikasinya
+         * berbeda dari hash penulisannya: alarm pemalsuan bukti yang berbunyi
+         * atas baris yang jujur, persis kegagalan yang dijelaskan KEP-020.
+         */
+        $logger->log('uji.sebelum');
+        $logger->log('village_profile.updated', VillageProfile::current(), changes: [
+            'logo_path' => ['old' => null, 'new' => 'desa/logo/uji.jpg'],
+        ]);
+        $logger->log('uji.sesudah');
+
+        $entityId = (string) DB::table('audit_logs')
+            ->where('action', 'village_profile.updated')
+            ->orderByDesc('id')->value('entity_id');
+
+        $this->assertSame('1', rtrim($entityId, ' '), 'Prakondisi: id profil desa adalah "1".');
+
+        $result = $logger->verifyChain();
+
+        $this->assertTrue(
+            $result['valid'],
+            'Baris audit atas entitas ber-id pendek dilaporkan rusak hanya karena '
+            .'PostgreSQL mengembalikan kolom CHAR beserta spasi penyangganya. '
+            .'Rantai yang berbunyi atas data jujur sama nilainya dengan rantai '
+            .'yang tidak diperiksa sama sekali.'
         );
     }
 

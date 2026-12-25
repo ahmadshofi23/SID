@@ -153,10 +153,16 @@ return new class extends Migration
          * termasuk perbaikan data lewat SQL langsung.
          */
         DB::statement(
+            /*
+             * `NOT is_anonymous`, bukan `is_anonymous = 0`: PostgreSQL
+             * menyimpan kolom ini sebagai boolean sejati dan menolak
+             * membandingkannya dengan angka. MySQL menerima keduanya, jadi
+             * bentuk inilah yang sah di dua mesin sekaligus.
+             */
             'ALTER TABLE complaints
                 ADD CONSTRAINT chk_complaints_anon
                 CHECK (
-                    is_anonymous = 0
+                    NOT is_anonymous
                     OR (reporter_user_id IS NULL
                         AND reporter_name IS NULL
                         AND reporter_phone IS NULL)

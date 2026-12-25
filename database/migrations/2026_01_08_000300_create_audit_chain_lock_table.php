@@ -58,8 +58,12 @@ return new class extends Migration
          * satu pun galat yang memberi tahu — perangkaian audit kembali
          * bersamaan, persis seperti sebelum KEP-020.
          */
-        DB::statement('INSERT INTO audit_chain_lock (id) VALUES (1)
-                       ON DUPLICATE KEY UPDATE id = id');
+        DB::statement(
+            DB::getDriverName() === 'pgsql'
+                ? 'INSERT INTO audit_chain_lock (id) VALUES (1) ON CONFLICT DO NOTHING'
+                : 'INSERT INTO audit_chain_lock (id) VALUES (1)
+                   ON DUPLICATE KEY UPDATE id = id'
+        );
     }
 
     public function down(): void

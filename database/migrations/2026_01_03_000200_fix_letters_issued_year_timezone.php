@@ -34,6 +34,42 @@ return new class extends Migration
     public function up(): void
     {
         /*
+         * PostgreSQL tidak memerlukan tarian indeks di bawah: kunci asing di
+         * sana tidak menuntut indeks penopang, sehingga indeks unik boleh
+         * dibuang langsung. Yang tersisa hanyalah mengubah kolomnya, dan
+         * `AFTER`/`COMMENT` milik MySQL tidak ada padanannya — urutan kolom
+         * bukan sesuatu yang dijanjikan Postgres.
+         */
+        if (DB::getDriverName() === 'pgsql') {
+            Schema::table('letters', function ($table): void {
+                $table->dropUnique('uq_letters_seq');
+            });
+
+            DB::statement('ALTER TABLE letters DROP COLUMN issued_year');
+            DB::statement(
+                'ALTER TABLE letters ADD COLUMN issued_year SMALLINT NOT NULL DEFAULT 0'
+            );
+            DB::statement(
+                "COMMENT ON COLUMN letters.issued_year IS
+                 'Tahun menurut kalender desa (App\\Support\\VillageTime), bukan UTC'"
+            );
+            DB::statement(
+                'UPDATE letters SET issued_year = EXTRACT(YEAR FROM issued_at)
+                 WHERE issued_year = 0'
+            );
+            DB::statement('ALTER TABLE letters ALTER COLUMN issued_year DROP DEFAULT');
+
+            Schema::table('letters', function ($table): void {
+                $table->unique(
+                    ['letter_type_id', 'issued_year', 'sequence_number'],
+                    'uq_letters_seq'
+                );
+            });
+
+            return;
+        }
+
+        /*
          * Indeks pengganti dibuat LEBIH DULU untuk kunci asing.
          *
          * `uq_letters_seq` berawalan `letter_type_id`, sehingga MySQL
@@ -75,6 +111,28 @@ return new class extends Migration
 
     public function down(): void
     {
+        if (DB::getDriverName() === 'pgsql') {
+            Schema::table('letters', function ($table): void {
+                $table->dropUnique('uq_letters_seq');
+            });
+
+            DB::statement('ALTER TABLE letters DROP COLUMN issued_year');
+            DB::statement(
+                'ALTER TABLE letters
+                 ADD COLUMN issued_year SMALLINT
+                 GENERATED ALWAYS AS (EXTRACT(YEAR FROM issued_at)::smallint) STORED'
+            );
+
+            Schema::table('letters', function ($table): void {
+                $table->unique(
+                    ['letter_type_id', 'issued_year', 'sequence_number'],
+                    'uq_letters_seq'
+                );
+            });
+
+            return;
+        }
+
         Schema::table('letters', function ($table): void {
             $table->index('letter_type_id', 'idx_letters_type');
         });

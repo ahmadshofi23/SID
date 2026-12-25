@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Database\Seeders;
 
+use App\Casts\EncryptedPii;
 use App\Models\AuditLog;
 use App\Support\NameNormalizer;
 use App\Support\Pii\Nik;
@@ -225,7 +226,7 @@ final class VolumeSeeder extends Seeder
 
             $familyBuffer[] = [
                 'id' => $familyId,
-                'kk_number_enc' => $this->cipher->encrypt($kkNumber),
+                'kk_number_enc' => $this->encryptForStorage($kkNumber),
                 'kk_number_hash' => $this->cipher->hash($kkNumber),
                 'kk_number_masked' => Nik::mask($kkNumber),
                 'region_id' => $rtId,
@@ -372,7 +373,7 @@ final class VolumeSeeder extends Seeder
             'id' => (string) Str::uuid7(),
             'family_id' => $familyId,
             'region_id' => $rtId,
-            'nik_enc' => $this->cipher->encrypt($nik),
+            'nik_enc' => $this->encryptForStorage($nik),
             'nik_hash' => $this->cipher->hash($nik),
             'nik_masked' => Nik::mask($nik),
             'full_name' => $name,
@@ -394,6 +395,23 @@ final class VolumeSeeder extends Seeder
             'updated_at' => now(),
             'notes' => null,
         ];
+    }
+
+    /**
+     * Sandi-tebusan PII siap-bind untuk penulisan MASSAL.
+     *
+     * `DB::table()->insert()` tidak melewati cast EncryptedPii, sehingga
+     * aturan bytea harus diterapkan di sini — lewat jalan masuk yang sama,
+     * bukan disalin.
+     *
+     * @return resource|string
+     */
+    private function encryptForStorage(string $value)
+    {
+        return EncryptedPii::forStorage(
+            $this->cipher->encrypt($value),
+            DB::connection()->getDriverName(),
+        );
     }
 
     /** @param  list<array<string, mixed>>  $rows */

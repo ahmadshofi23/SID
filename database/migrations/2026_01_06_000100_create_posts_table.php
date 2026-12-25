@@ -61,9 +61,11 @@ return new class extends Migration
 
             // Keunikan bersyarat: slug unik hanya di antara yang belum dihapus,
             // pola yang sama dengan `users.email_active` (docs/05 §3.4).
-            $t->string('slug_active', 200)
-                ->storedAs('IF(deleted_at IS NULL, slug, NULL)');
-            $t->unique('slug_active', 'uq_posts_slug');
+            if (DB::getDriverName() === 'mysql') {
+                $t->string('slug_active', 200)
+                    ->storedAs('IF(deleted_at IS NULL, slug, NULL)');
+                $t->unique('slug_active', 'uq_posts_slug');
+            }
 
             $t->index(['type', 'status', 'published_at'], 'idx_posts_public');
             $t->index('event_start_at', 'idx_posts_event');
@@ -71,6 +73,13 @@ return new class extends Migration
             $t->foreign('author_id', 'fk_posts_author')
                 ->references('id')->on('users')->nullOnDelete();
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_posts_slug ON posts (slug)
+                 WHERE deleted_at IS NULL'
+            );
+        }
 
         /*
          * Agenda tanpa waktu mulai adalah agenda yang tidak dapat diurutkan

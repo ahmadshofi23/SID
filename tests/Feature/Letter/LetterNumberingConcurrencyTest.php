@@ -366,9 +366,24 @@ final class LetterNumberingConcurrencyTest extends TestCase
 
     private function truncateLetterTables(): void
     {
+        $tables = ['letters', 'letter_request_logs', 'letter_requests', 'letter_counters', 'letter_types'];
+
+        if (DB::getDriverName() === 'pgsql') {
+            /*
+             * PostgreSQL tidak punya sakelar `FOREIGN_KEY_CHECKS`. Gantinya
+             * TRUNCATE menerima daftar tabel sekaligus dengan `CASCADE`, yang
+             * justru lebih tepat: seluruh tabel dikosongkan dalam SATU
+             * pernyataan, sehingga tidak pernah ada keadaan antara yang
+             * melanggar kunci asing — bukan sekadar pemeriksaan yang dimatikan.
+             */
+            DB::statement('TRUNCATE TABLE '.implode(', ', $tables).' CASCADE');
+
+            return;
+        }
+
         DB::statement('SET FOREIGN_KEY_CHECKS = 0');
 
-        foreach (['letters', 'letter_request_logs', 'letter_requests', 'letter_counters', 'letter_types'] as $table) {
+        foreach ($tables as $table) {
             DB::table($table)->truncate();
         }
 

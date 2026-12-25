@@ -127,11 +127,11 @@ final class AuditLog extends Model
         $payload = json_encode([
             'v' => self::HASH_VERSION,
             'prev' => $previousHash,
-            'actor_id' => $row['actor_id'] ?? null,
+            'actor_id' => self::canonicalChar($row['actor_id'] ?? null),
             'actor_name' => $row['actor_name'] ?? null,
             'action' => $row['action'] ?? null,
             'entity_type' => $row['entity_type'] ?? null,
-            'entity_id' => $row['entity_id'] ?? null,
+            'entity_id' => self::canonicalChar($row['entity_id'] ?? null),
             'changes' => self::canonicalJson($row['changes'] ?? null),
             'context' => self::canonicalJson($row['context'] ?? null),
             'ip_address' => $row['ip_address'] ?? null,
@@ -139,6 +139,24 @@ final class AuditLog extends Model
         ], JSON_THROW_ON_ERROR | JSON_UNESCAPED_UNICODE);
 
         return hash('sha256', $payload);
+    }
+
+    /**
+     * Bentuk kanonik satu kolom CHAR berpenyangga spasi.
+     *
+     * Membuang spasi di UJUNG saja, dan hanya spasi. Tidak ada id yang sah
+     * diakhiri spasi — baik UUID maupun "1" — sehingga pembuangannya tidak
+     * dapat membuat dua nilai yang berbeda menjadi sama. Yang disamakan
+     * hanyalah satu nilai yang dibaca berbeda oleh dua mesin basis data.
+     *
+     * Baris v2 yang sudah ada TIDAK berubah hash-nya: untuk id sepanjang 36
+     * karakter fungsi ini tidak mengubah apa pun, dan justru baris ber-id
+     * pendek — yang hari ini dilaporkan rusak — kembali terverifikasi dengan
+     * nilai yang memang ditulis dahulu.
+     */
+    private static function canonicalChar(mixed $value): ?string
+    {
+        return $value === null ? null : rtrim((string) $value, ' ');
     }
 
     /**

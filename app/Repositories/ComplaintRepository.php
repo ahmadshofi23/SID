@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Repositories;
 
 use App\Models\Complaint;
+use App\Support\Sql;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -149,7 +150,7 @@ final class ComplaintRepository extends GuardedRepository
          */
         return $query
             ->orderByRaw('CASE WHEN status IN (?, ?, ?) THEN 0 ELSE 1 END', Complaint::OPEN_STATUSES)
-            ->orderByRaw("FIELD(priority, 'tinggi', 'normal', 'rendah')")
+            ->orderByRaw(Sql::orderByValues('priority', ['tinggi', 'normal', 'rendah']))
             ->orderBy('created_at')
             ->cursorPaginate($perPage);
     }
@@ -231,7 +232,7 @@ final class ComplaintRepository extends GuardedRepository
                     Complaint::STATUS_ACCEPTED, Complaint::STATUS_IN_PROGRESS, $now,
                 ],
             )
-            ->orderByRaw("FIELD(priority, 'tinggi', 'normal', 'rendah')")
+            ->orderByRaw(Sql::orderByValues('priority', ['tinggi', 'normal', 'rendah']))
             ->orderBy('created_at')
             ->limit($limit)
             ->get();

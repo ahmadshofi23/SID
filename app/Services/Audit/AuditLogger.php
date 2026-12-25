@@ -183,8 +183,13 @@ final class AuditLogger
              * mengerjakan apa pun bukan hal yang pantas dibayar di situ.
              */
             if (DB::table('audit_chain_lock')->where('id', 1)->lockForUpdate()->first() === null) {
-                DB::statement('INSERT INTO audit_chain_lock (id) VALUES (1)
-                               ON DUPLICATE KEY UPDATE id = id');
+                DB::statement(
+                    DB::getDriverName() === 'pgsql'
+                        ? 'INSERT INTO audit_chain_lock (id) VALUES (1)
+                           ON CONFLICT (id) DO NOTHING'
+                        : 'INSERT INTO audit_chain_lock (id) VALUES (1)
+                           ON DUPLICATE KEY UPDATE id = id'
+                );
 
                 DB::table('audit_chain_lock')->where('id', 1)->lockForUpdate()->first();
             }

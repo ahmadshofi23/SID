@@ -56,6 +56,13 @@ final class User extends Authenticatable implements AuthenticatableContract
         'two_factor_secret', 'two_factor_recovery_codes',
     ];
 
+    /**
+     * Isi kolom biner yang sudah dibaca dari stream — lihat readBinary().
+     *
+     * @var array<string, string|null>
+     */
+    private array $binaryCache = [];
+
     public const STATUS_PENDING = 'menunggu_verifikasi';
 
     public const STATUS_ACTIVE = 'aktif';
@@ -191,15 +198,9 @@ final class User extends Authenticatable implements AuthenticatableContract
      */
     public function twoFactorSecret(): ?string
     {
-        $raw = $this->two_factor_secret;
+        $raw = $this->readBinary('two_factor_secret');
 
-        if ($raw === null) {
-            return null;
-        }
-
-        return Crypt::decryptString(
-            is_resource($raw) ? (string) stream_get_contents($raw) : (string) $raw
-        );
+        return $raw === null ? null : Crypt::decryptString($raw);
     }
 
     public function setTwoFactorSecret(?string $secret): void
@@ -207,22 +208,20 @@ final class User extends Authenticatable implements AuthenticatableContract
         $this->two_factor_secret = $secret === null
             ? null
             : Crypt::encryptString($secret);
+
+        unset($this->binaryCache['two_factor_secret']);
     }
 
     /** @return list<string> */
     public function recoveryCodes(): array
     {
-        $raw = $this->two_factor_recovery_codes;
+        $raw = $this->readBinary('two_factor_recovery_codes');
 
         if ($raw === null) {
             return [];
         }
 
-        $json = Crypt::decryptString(
-            is_resource($raw) ? (string) stream_get_contents($raw) : (string) $raw
-        );
-
-        return json_decode($json, true) ?: [];
+        return json_decode(Crypt::decryptString($raw), true) ?: [];
     }
 
     /** @param  list<string>  $codes */
@@ -231,5 +230,41 @@ final class User extends Authenticatable implements AuthenticatableContract
         $this->two_factor_recovery_codes = Crypt::encryptString(
             json_encode($codes, JSON_THROW_ON_ERROR)
         );
+
+        unset($this->binaryCache['two_factor_recovery_codes']);
+    }
+
+    /**
+     * Baca kolom biner (bytea) dengan AMAN untuk dibaca berkali-kali.
+     *
+     * MENGAPA PERLU: pada PostgreSQL, PDO mengembalikan kolom bytea sebagai
+     * STREAM, bukan string. Stream hanya dapat dibaca sekali — penunjuknya
+     * tertinggal di akhir berkas. Pembacaan kedua dalam satu request
+     * mengembalikan string kosong, dan Crypt::decryptString('') melempar
+     * "The payload is invalid". Akibatnya pemanggil kedua mana pun akan
+     * melihat 2FA seolah-olah rusak, padahal rahasianya utuh di basis data.
+     *
+     * Hasilnya disimpan di memori agar pemanggil berikutnya dalam request
+     * yang sama mendapat isi yang sama, tanpa menyentuh atribut model
+     * (supaya model tidak terhitung "kotor" lalu ikut tersimpan ulang).
+     */
+    private function readBinary(string $attribute): ?string
+    {
+        if (array_key_exists($attribute, $this->binaryCache)) {
+            return $this->binaryCache[$attribute];
+        }
+
+        $raw = $this->getAttributeFromArray($attribute);
+
+        if (is_resource($raw)) {
+            // Stream yang sudah terlanjur dibaca pihak lain tetap terbaca utuh.
+            @rewind($raw);
+            $raw = stream_get_contents($raw);
+            $raw = $raw === false ? null : $raw;
+        }
+
+        $value = ($raw === null || $raw === '') ? null : (string) $raw;
+
+        return $this->binaryCache[$attribute] = $value;
     }
 }

@@ -37,6 +37,19 @@ return new class extends Migration
             $t->index('level', 'idx_regions_level');
             $t->index('path', 'idx_regions_path');
 
+        });
+
+        /*
+         * Kunci asing rekursif dipasang TERPISAH, sesudah tabelnya jadi.
+         *
+         * Grammar PostgreSQL Laravel memancarkan `add primary key` SESUDAH
+         * seluruh kunci asing. Untuk tabel yang menunjuk tabel lain itu tidak
+         * jadi soal, tetapi `regions` menunjuk dirinya sendiri: kunci asingnya
+         * mencari kunci unik pada `regions(id)` yang baru dibuat satu perintah
+         * kemudian, dan Postgres menolaknya (SQLSTATE 42830). MySQL tidak
+         * peduli urutan ini — karena itu cacatnya tidak pernah terlihat.
+         */
+        Schema::table('regions', function (Blueprint $t): void {
             $t->foreign('parent_id', 'fk_regions_parent')
                 ->references('id')->on('regions')->restrictOnDelete();
         });

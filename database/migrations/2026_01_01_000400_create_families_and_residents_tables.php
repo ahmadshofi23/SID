@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /*
@@ -14,10 +15,16 @@ use Illuminate\Support\Facades\Schema;
  *   2. Lapis repository + uji otorisasi (risiko R-15) harus divalidasi lebih
  *      awal pada tabel yang paling sensitif. CRUD/UI-nya baru di Sprint 2.
  *
- * Dua aturan bisnis ditegakkan BASIS DATA lewat kolom generated (docs/05 §2.2),
- * karena MySQL tidak punya partial unique index:
- *   RULE-01 nik_hash_active  -> NIK unik hanya di antara penduduk belum dihapus
- *   RULE-02 family_head_key  -> tepat satu kepala keluarga per KK
+ * Dua aturan bisnis ditegakkan BASIS DATA, bukan aplikasi (docs/05 §2.2):
+ *   RULE-01 -> NIK unik hanya di antara penduduk yang belum dihapus
+ *   RULE-02 -> tepat satu kepala keluarga per KK
+ *
+ * CARANYA BERBEDA PER MESIN, dan itu disengaja. MySQL tidak punya partial
+ * unique index, jadi syaratnya dititipkan ke kolom generated yang bernilai NULL
+ * saat barisnya tidak memenuhi syarat — NULL tidak pernah bentrok di indeks
+ * unik. PostgreSQL punya partial unique index, sehingga syarat yang sama
+ * ditulis apa adanya sebagai `WHERE` dan kolom bayangannya tidak perlu ada.
+ * Yang ditegakkan sama persis; hanya satu mesin yang butuh jalan memutar.
  */
 return new class extends Migration
 {
@@ -45,10 +52,12 @@ return new class extends Migration
             $t->dateTime('deleted_at')->nullable();
 
             // Keunikan bersyarat: nomor KK unik hanya untuk baris belum dihapus.
-            $t->char('kk_hash_active', 64)
-                ->storedAs('IF(deleted_at IS NULL, kk_number_hash, NULL)');
+            if (DB::getDriverName() === 'mysql') {
+                $t->char('kk_hash_active', 64)
+                    ->storedAs('IF(deleted_at IS NULL, kk_number_hash, NULL)');
 
-            $t->unique('kk_hash_active', 'uq_families_kk_active');
+                $t->unique('kk_hash_active', 'uq_families_kk_active');
+            }
             $t->index('region_id', 'idx_families_region');
             $t->index('deleted_at', 'idx_families_deleted');
 
@@ -111,18 +120,20 @@ return new class extends Migration
             $t->dateTime('updated_at')->useCurrent()->useCurrentOnUpdate();
             $t->dateTime('deleted_at')->nullable();
 
-            // RULE-01 — NIK unik di antara penduduk yang belum dihapus
-            $t->char('nik_hash_active', 64)
-                ->storedAs('IF(deleted_at IS NULL, nik_hash, NULL)');
+            if (DB::getDriverName() === 'mysql') {
+                // RULE-01 — NIK unik di antara penduduk yang belum dihapus
+                $t->char('nik_hash_active', 64)
+                    ->storedAs('IF(deleted_at IS NULL, nik_hash, NULL)');
 
-            // RULE-02 — tepat satu kepala keluarga per KK
-            $t->char('family_head_key', 36)->storedAs(
-                "IF(family_relation_code = 'kepala_keluarga' AND deleted_at IS NULL,
-                    family_id, NULL)"
-            );
+                // RULE-02 — tepat satu kepala keluarga per KK
+                $t->char('family_head_key', 36)->storedAs(
+                    "IF(family_relation_code = 'kepala_keluarga' AND deleted_at IS NULL,
+                        family_id, NULL)"
+                );
 
-            $t->unique('nik_hash_active', 'uq_residents_nik_active');
-            $t->unique('family_head_key', 'uq_families_single_head');
+                $t->unique('nik_hash_active', 'uq_residents_nik_active');
+                $t->unique('family_head_key', 'uq_families_single_head');
+            }
 
             $t->index('nik_hash', 'idx_residents_nik_hash');
             $t->index('full_name_norm', 'idx_residents_name');
@@ -144,6 +155,28 @@ return new class extends Migration
             $t->foreign('region_id', 'fk_residents_region')
                 ->references('id')->on('regions')->nullOnDelete();
         });
+
+        /*
+         * PostgreSQL: syarat yang sama, ditulis sebagai partial unique index.
+         *
+         * Nama indeksnya sengaja dipertahankan sama dengan nama indeks unik di
+         * MySQL, supaya pesan galat "duplicate key" yang sampai ke aplikasi dan
+         * ke uji otomatis menyebut nama yang sama di kedua mesin.
+         */
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_families_kk_active ON families (kk_number_hash)
+                 WHERE deleted_at IS NULL'
+            );
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_residents_nik_active ON residents (nik_hash)
+                 WHERE deleted_at IS NULL'
+            );
+            DB::statement(
+                "CREATE UNIQUE INDEX uq_families_single_head ON residents (family_id)
+                 WHERE family_relation_code = 'kepala_keluarga' AND deleted_at IS NULL"
+            );
+        }
 
         /*
          * CATATAN: `CHECK (birth_date <= CURRENT_DATE)` TIDAK dapat dibuat.

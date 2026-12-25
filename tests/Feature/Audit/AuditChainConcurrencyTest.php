@@ -48,8 +48,13 @@ final class AuditChainConcurrencyTest extends TestCase
 
         $this->seedFoundation();
         DB::table('audit_logs')->truncate();
-        DB::statement('INSERT INTO audit_chain_lock (id) VALUES (1)
-                       ON DUPLICATE KEY UPDATE id = id');
+        DB::statement(
+            DB::getDriverName() === 'pgsql'
+                ? 'INSERT INTO audit_chain_lock (id) VALUES (1)
+                   ON CONFLICT (id) DO NOTHING'
+                : 'INSERT INTO audit_chain_lock (id) VALUES (1)
+                   ON DUPLICATE KEY UPDATE id = id'
+        );
     }
 
     protected function tearDown(): void

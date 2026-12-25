@@ -57,19 +57,34 @@ return new class extends Migration
             $t->dateTime('deleted_at')->nullable();
 
             // Keunikan bersyarat: email/telepon unik hanya untuk akun belum dihapus
-            $t->string('email_active', 150)
-                ->storedAs('IF(deleted_at IS NULL, email, NULL)');
-            $t->string('phone_active', 30)
-                ->storedAs('IF(deleted_at IS NULL, phone, NULL)');
+            // (MySQL lewat kolom generated, PostgreSQL lewat partial unique
+            // index di bawah — lihat migrasi 000400 untuk alasan lengkapnya).
+            if (DB::getDriverName() === 'mysql') {
+                $t->string('email_active', 150)
+                    ->storedAs('IF(deleted_at IS NULL, email, NULL)');
+                $t->string('phone_active', 30)
+                    ->storedAs('IF(deleted_at IS NULL, phone, NULL)');
 
-            $t->unique('email_active', 'uq_users_email');
-            $t->unique('phone_active', 'uq_users_phone');
+                $t->unique('email_active', 'uq_users_email');
+                $t->unique('phone_active', 'uq_users_phone');
+            }
             $t->index('resident_id', 'idx_users_resident');
             $t->index('status', 'idx_users_status');
 
             $t->foreign('resident_id', 'fk_users_resident')
                 ->references('id')->on('residents')->nullOnDelete();
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_users_email ON users (email)
+                 WHERE deleted_at IS NULL'
+            );
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_users_phone ON users (phone)
+                 WHERE deleted_at IS NULL'
+            );
+        }
 
         DB::statement(
             'ALTER TABLE users

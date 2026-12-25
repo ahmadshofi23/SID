@@ -6,10 +6,12 @@ namespace App\Repositories;
 
 use App\Models\LetterRequest;
 use App\Models\Role;
+use App\Support\Sql;
 use App\Support\VillageTime;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Carbon;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Satu-satunya pintu ke tabel `letter_requests`.
@@ -235,14 +237,34 @@ final class LetterRequestRepository extends GuardedRepository
      */
     private function countByMonth(string $column, Carbon $since, string $zone): array
     {
+        $pgsql = DB::getDriverName() === 'pgsql';
+
         /** @var array<string, int> */
         return $this->scoped()
             ->whereNotNull($column)
             ->where($column, '>=', $since)
             ->toBase()
             ->selectRaw(
-                "DATE_FORMAT(CONVERT_TZ({$column}, '+00:00', ?), '%Y-%m') AS bulan, COUNT(*) AS jumlah",
-                [$this->tzOffset($zone)]
+                $pgsql
+                    /*
+                     * `AT TIME ZONE` dua kali, dan itu memang perlu: yang
+                     * pertama memberi cap waktu tanpa zona itu identitas UTC,
+                     * yang kedua memindahkannya ke jam dinding kantor desa.
+                     * Satu saja menghasilkan pergeseran ke arah yang keliru.
+                     */
+                    ? "to_char(({$column} AT TIME ZONE 'UTC') AT TIME ZONE ?, 'YYYY-MM') AS bulan, COUNT(*) AS jumlah"
+                    : "DATE_FORMAT(CONVERT_TZ({$column}, '+00:00', ?), '%Y-%m') AS bulan, COUNT(*) AS jumlah",
+                /*
+                 * Nama zona IANA untuk PostgreSQL, selisih numerik untuk MySQL.
+                 *
+                 * PostgreSQL punya basis data zona waktu lengkap, jadi ia tidak
+                 * memerlukan akal-akalan selisih yang dipakai MySQL. Dan selisih
+                 * itu JUSTRU berbahaya di sini: `AT TIME ZONE '+07:00'` dibaca
+                 * menurut aturan POSIX, yang tandanya terbalik — 02.00 UTC
+                 * menjadi 19.00 hari sebelumnya, bukan 09.00. Tren bulanan pun
+                 * tergeser sebulan penuh di setiap pergantian bulan.
+                 */
+                [$pgsql ? $zone : $this->tzOffset($zone)]
             )
             ->groupBy('bulan')
             ->pluck('jumlah', 'bulan')
@@ -288,7 +310,7 @@ final class LetterRequestRepository extends GuardedRepository
             ->where('completed_at', '>=', $since)
             ->toBase()
             ->selectRaw('COUNT(*) AS total')
-            ->selectRaw('AVG(TIMESTAMPDIFF(MINUTE, submitted_at, completed_at)) AS rata_menit')
+            ->selectRaw('AVG('.Sql::minutesBetween('submitted_at', 'completed_at').') AS rata_menit')
             ->selectRaw('SUM(CASE WHEN due_at IS NULL OR completed_at <= due_at THEN 1 ELSE 0 END) AS tepat')
             ->first();
 
@@ -395,7 +417,10 @@ final class LetterRequestRepository extends GuardedRepository
             ->selectRaw('COUNT(*) AS total')
             ->selectRaw('SUM(CASE WHEN letter_requests.status = ? THEN 1 ELSE 0 END) AS selesai', [LetterRequest::STATUS_ISSUED])
             ->selectRaw('SUM(CASE WHEN letter_requests.status = ? THEN 1 ELSE 0 END) AS ditolak', [LetterRequest::STATUS_REJECTED])
-            ->selectRaw('AVG(CASE WHEN completed_at IS NOT NULL AND submitted_at IS NOT NULL THEN TIMESTAMPDIFF(MINUTE, submitted_at, completed_at) END) AS rata_menit')
+            ->selectRaw(
+                'AVG(CASE WHEN completed_at IS NOT NULL AND submitted_at IS NOT NULL '
+                .'THEN '.Sql::minutesBetween('submitted_at', 'completed_at').' END) AS rata_menit'
+            )
             ->selectRaw('SUM(CASE WHEN completed_at IS NOT NULL THEN 1 ELSE 0 END) AS berakhir')
             ->selectRaw('SUM(CASE WHEN completed_at IS NOT NULL AND (due_at IS NULL OR completed_at <= due_at) THEN 1 ELSE 0 END) AS tepat')
             ->get();
@@ -433,6 +458,23 @@ final class LetterRequestRepository extends GuardedRepository
             ->where('letter_type_id', $letterTypeId)
             ->whereIn('status', LetterRequest::OPEN_STATUSES)
             ->first();
+    }
+
+    /**
+     * Berapa pengajuan surat yang menunjuk penduduk ini, MENGABAIKAN lingkup.
+     *
+     * Alasannya sama dengan ResidentRepository::countInRegionIgnoringScope():
+     * ini pengaman sebelum pemusnahan permanen, dan `letter_requests`
+     * menunjuk `residents` dengan `RESTRICT`. Kueri ter-lingkup akan
+     * mengembalikan nol untuk pengajuan yang tidak dilihat pengguna, lalu
+     * pemusnahannya gagal sebagai galat kendala basis data — bukan pesan yang
+     * dapat dipahami siapa pun.
+     *
+     * Mengembalikan ANGKA saja; tidak pernah membocorkan satu baris pun.
+     */
+    public function countForResidentIgnoringScope(string $residentId): int
+    {
+        return LetterRequest::query()->where('resident_id', $residentId)->count();
     }
 
     /**

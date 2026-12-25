@@ -31,7 +31,7 @@ use Throwable;
  *    sebagian uji manual. Menumpuk 20.000 penduduk di atasnya membuat setiap
  *    layar menjadi lambat dan setiap data contoh yang dikenali tenggelam di
  *    antara ribuan baris sintetis. Karena itu perintah ini MENGALIHKAN
- *    koneksi `mysql` ke basis data lain (bawaan: `sid_desa_volume`) sebelum
+ *    koneksi bawaan ke basis data lain (bawaan: `sid_desa_volume`) sebelum
  *    menyentuh apa pun. Mengenai `sid_desa` tetap mungkin, tetapi hanya
  *    dengan menuliskan namanya sendiri: `--basis-data=sid_desa`.
  *
@@ -69,7 +69,7 @@ final class SeedVolume extends Command
 
         $target = $this->targetDatabase();
 
-        if ($target === (string) config('database.connections.mysql.database')
+        if ($target === (string) config('database.connections.'.config('database.default').'.database')
             && ! $this->option('basis-data')) {
             // Tidak dapat terjadi dengan bawaan di atas; dijaga agar perubahan
             // konfigurasi kelak tidak diam-diam menumpuk ke basis data kerja.
@@ -108,9 +108,34 @@ final class SeedVolume extends Command
         $this->components->info(sprintf(
             'Selesai dalam %s detik.', number_format(microtime(true) - $started, 1, ',', '.')
         ));
-        $this->line("Jalankan server uji dengan: DB_DATABASE={$target} php artisan serve");
+        $this->line('Jalankan server uji dengan: '
+            .$this->envVarName()."={$target} php artisan serve");
 
         return self::SUCCESS;
+    }
+
+    /**
+     * Nama variabel lingkungan yang benar-benar menentukan basis data.
+     *
+     * TIDAK SELALU `DB_DATABASE`, dan itulah sebabnya metode ini ada.
+     * config/database.php menyusun koneksi pgsql sebagai
+     * `env('PG_DATABASE', env('DB_DATABASE', ...))` — begitu `PG_DATABASE`
+     * terisi di .env, dan di proyek ini ia memang terisi, `DB_DATABASE`
+     * tidak berpengaruh sama sekali.
+     *
+     * Petunjuk yang menyebut variabel yang salah menghasilkan kegagalan yang
+     * paling membingungkan dari semuanya: perintahnya berhasil, server jalan,
+     * dan yang terbuka adalah basis data KERJA berisi tujuh penduduk contoh.
+     * Kesimpulan yang wajar diambil orang adalah penyemaiannya gagal — lalu
+     * ia menjalankannya berulang kali.
+     */
+    private function envVarName(): string
+    {
+        $default = (string) config('database.default');
+
+        return config("database.connections.{$default}.driver") === 'pgsql'
+            ? 'PG_DATABASE'
+            : 'DB_DATABASE';
     }
 
     private function targetDatabase(): string
@@ -121,7 +146,7 @@ final class SeedVolume extends Command
     }
 
     /**
-     * Alihkan koneksi `mysql` ke basis data volume.
+     * Alihkan koneksi bawaan ke basis data volume.
      *
      * Dilakukan dengan mengubah konfigurasi lalu `DB::purge()`, BUKAN dengan
      * menambah koneksi baru di config/database.php. Alasannya: koneksi kedua
@@ -132,8 +157,10 @@ final class SeedVolume extends Command
      */
     private function useDatabase(string $database): void
     {
-        config(['database.connections.mysql.database' => $database]);
-        DB::purge('mysql');
+        $default = (string) config('database.default');
+
+        config(["database.connections.{$default}.database" => $database]);
+        DB::purge($default);
     }
 
     private function prepareDatabase(string $database): bool
@@ -143,18 +170,49 @@ final class SeedVolume extends Command
          * Koneksi yang menunjuk basis data yang belum ada gagal saat membuka
          * sambungan, jadi ia tidak dapat dipakai untuk membuatnya.
          */
-        config(['database.connections.mysql_root' => array_merge(
-            (array) config('database.connections.mysql'),
-            ['database' => null],
+        $default = (string) config('database.default');
+        $pgsql = config("database.connections.{$default}.driver") === 'pgsql';
+
+        /*
+         * MySQL menerima koneksi tanpa nama basis data; PostgreSQL tidak, dan
+         * selalu menuntut satu basis data untuk disinggahi. `postgres` adalah
+         * basis bawaan yang selalu ada justru untuk keperluan seperti ini.
+         */
+        config(["database.connections.{$default}_root" => array_merge(
+            (array) config("database.connections.{$default}"),
+            ['database' => $pgsql ? 'postgres' : null],
         )]);
 
         try {
-            DB::connection('mysql_root')->statement(sprintf(
-                'CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET %s COLLATE %s',
-                $database,
-                (string) config('database.connections.mysql.charset'),
-                (string) config('database.connections.mysql.collation'),
-            ));
+            $root = DB::connection("{$default}_root");
+
+            if ($pgsql) {
+                /*
+                 * PostgreSQL tidak punya `IF NOT EXISTS` pada CREATE DATABASE,
+                 * jadi keberadaannya diperiksa lebih dulu. Nama basis data
+                 * tidak dapat menjadi parameter terikat di sini — ia identifier,
+                 * bukan nilai — karena itu dikutip sebagai identifier.
+                 */
+                $ada = $root->selectOne(
+                    'SELECT 1 FROM pg_database WHERE datname = ?',
+                    [$database],
+                );
+
+                if ($ada === null) {
+                    $root->statement(sprintf(
+                        'CREATE DATABASE "%s" ENCODING %s TEMPLATE template0',
+                        str_replace('"', '""', $database),
+                        $root->getPdo()->quote('UTF8'),
+                    ));
+                }
+            } else {
+                $root->statement(sprintf(
+                    'CREATE DATABASE IF NOT EXISTS `%s` CHARACTER SET %s COLLATE %s',
+                    $database,
+                    (string) config("database.connections.{$default}.charset"),
+                    (string) config("database.connections.{$default}.collation"),
+                ));
+            }
         } catch (Throwable $e) {
             $this->components->error('Gagal membuat basis data: '.$e->getMessage());
 
@@ -185,7 +243,7 @@ final class SeedVolume extends Command
     private function databaseReady(string $database): bool
     {
         try {
-            DB::connection('mysql')->getPdo();
+            DB::connection((string) config('database.default'))->getPdo();
         } catch (Throwable) {
             $this->components->error(
                 "Basis data `{$database}` tidak dapat dibuka. Jalankan dengan --segar."
@@ -205,12 +263,17 @@ final class SeedVolume extends Command
             return self::SUCCESS;
         }
 
-        config(['database.connections.mysql_root' => array_merge(
-            (array) config('database.connections.mysql'),
-            ['database' => null],
+        $default = (string) config('database.default');
+        $pgsql = config("database.connections.{$default}.driver") === 'pgsql';
+
+        config(["database.connections.{$default}_root" => array_merge(
+            (array) config("database.connections.{$default}"),
+            ['database' => $pgsql ? 'postgres' : null],
         )]);
 
-        DB::connection('mysql_root')->statement("DROP DATABASE IF EXISTS `{$database}`");
+        DB::connection("{$default}_root")->statement($pgsql
+            ? sprintf('DROP DATABASE IF EXISTS "%s"', str_replace('"', '""', $database))
+            : "DROP DATABASE IF EXISTS `{$database}`");
         $this->components->info("Basis data `{$database}` dihapus.");
 
         return self::SUCCESS;

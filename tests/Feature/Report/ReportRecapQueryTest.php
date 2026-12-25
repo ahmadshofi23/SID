@@ -201,10 +201,28 @@ final class ReportRecapQueryTest extends TestCase
          * melambat menjadi tiga perempat detik, dan hanya pada basis data yang
          * sudah berisi puluhan ribu penduduk — yaitu di desa, bukan di CI.
          */
-        $kolom = collect(DB::select('SHOW INDEX FROM residents WHERE Key_name = ?', ['idx_residents_status']))
-            ->sortBy('Seq_in_index')
-            ->pluck('Column_name')
-            ->all();
+        /*
+         * Katalog skema dibaca, dan bentuknya berbeda total per mesin:
+         * `SHOW INDEX` tidak ada di PostgreSQL, dan `information_schema` tidak
+         * memuat urutan kolom indeks di kedua mesin. Yang diuji tetap sama —
+         * kolom apa saja, dalam urutan apa.
+         */
+        $kolom = DB::getDriverName() === 'pgsql'
+            ? collect(DB::select(
+                "SELECT a.attname AS nama
+                   FROM pg_index i
+                   JOIN pg_class ix ON ix.oid = i.indexrelid
+                   JOIN pg_class t ON t.oid = i.indrelid
+                   JOIN LATERAL unnest(i.indkey) WITH ORDINALITY AS k(attnum, urut) ON true
+                   JOIN pg_attribute a ON a.attrelid = t.oid AND a.attnum = k.attnum
+                  WHERE t.relname = 'residents' AND ix.relname = ?
+                  ORDER BY k.urut",
+                ['idx_residents_status'],
+            ))->pluck('nama')->all()
+            : collect(DB::select('SHOW INDEX FROM residents WHERE Key_name = ?', ['idx_residents_status']))
+                ->sortBy('Seq_in_index')
+                ->pluck('Column_name')
+                ->all();
 
         $this->assertSame([
             'status', 'deleted_at', 'region_id', 'gender',

@@ -102,14 +102,23 @@ return [
             ]) : [],
         ],
 
+        /*
+         * Koneksi Postgres hidup BERDAMPINGAN dengan `mysql`, bukan
+         * menggantikannya: selama pemindahan (KEP-002 masih berlaku) dua mesin
+         * harus dapat dijalankan bergantian tanpa menyunting `.env` bolak-balik
+         * — satu baris yang lupa dikembalikan berarti migrasi menimpa basis
+         * data yang salah. Karena itu kuncinya `PG_*` sendiri, dengan `DB_*`
+         * sebagai cadangan agar lingkungan yang hanya memakai Postgres tetap
+         * bekerja tanpa menulis apa pun dua kali.
+         */
         'pgsql' => [
             'driver' => 'pgsql',
-            'url' => env('DB_URL'),
-            'host' => env('DB_HOST', '127.0.0.1'),
-            'port' => env('DB_PORT', '5432'),
-            'database' => env('DB_DATABASE', 'laravel'),
-            'username' => env('DB_USERNAME', 'root'),
-            'password' => env('DB_PASSWORD', ''),
+            'url' => env('PG_URL', env('DB_URL')),
+            'host' => env('PG_HOST', env('DB_HOST', '127.0.0.1')),
+            'port' => env('PG_PORT', env('DB_PORT', '5432')),
+            'database' => env('PG_DATABASE', env('DB_DATABASE', 'laravel')),
+            'username' => env('PG_USERNAME', env('DB_USERNAME', 'root')),
+            'password' => env('PG_PASSWORD', env('DB_PASSWORD', '')),
             'charset' => env('DB_CHARSET', 'utf8'),
             'prefix' => '',
             'prefix_indexes' => true,

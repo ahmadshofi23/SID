@@ -5,6 +5,7 @@ declare(strict_types=1);
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Query\Expression;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 /**
@@ -12,6 +13,22 @@ use Illuminate\Support\Facades\Schema;
  */
 return new class extends Migration
 {
+    /**
+     * Default JSON kosong yang sah di kedua mesin.
+     *
+     * MySQL menuntut default kolom JSON dibungkus tanda kurung — `(JSON_ARRAY())`
+     * — dan tidak mengenal sintaks cast PostgreSQL. PostgreSQL sebaliknya tidak
+     * punya JSON_ARRAY()/JSON_OBJECT() sebagai pembangun literal default.
+     */
+    private function jsonDefault(string $literal): Expression
+    {
+        return new Expression(
+            DB::getDriverName() === 'pgsql'
+                ? "'".$literal."'::json"
+                : ($literal === '[]' ? '(JSON_ARRAY())' : '(JSON_OBJECT())')
+        );
+    }
+
     public function up(): void
     {
         /* ---------------------------- Jenis surat ---------------------------- */
@@ -24,14 +41,14 @@ return new class extends Migration
                 ->comment('Kode klasifikasi arsip — ambil dari arsip desa, jangan ditebak');
             $t->text('description')->nullable();
 
-            $t->json('requirements')->default(new Expression('(JSON_ARRAY())'));
-            $t->json('form_schema')->default(new Expression('(JSON_OBJECT())'))
+            $t->json('requirements')->default($this->jsonDefault('[]'));
+            $t->json('form_schema')->default($this->jsonDefault('{}'))
                 ->comment('Definisi isian dinamis — ADR-002');
             $t->mediumText('template_html')->comment('ISI POKOK saja, bukan surat utuh');
 
             $t->string('number_pattern', 150)
                 ->default('{urut}/{kode}/{kode_desa}/{bulan_romawi}/{tahun}');
-            $t->json('approval_flow')->default(new Expression('(JSON_ARRAY())'));
+            $t->json('approval_flow')->default($this->jsonDefault('[]'));
 
             $t->unsignedSmallInteger('sla_days')->default(1);
             $t->unsignedSmallInteger('validity_months')->nullable();
@@ -51,9 +68,13 @@ return new class extends Migration
             $t->dateTime('updated_at')->useCurrent()->useCurrentOnUpdate();
             $t->dateTime('deleted_at')->nullable();
 
-            $t->string('code_active', 30)
-                ->storedAs('IF(deleted_at IS NULL, code, NULL)');
-            $t->unique('code_active', 'uq_letter_types_code');
+            // Kode jenis surat unik hanya di antara baris yang belum dihapus
+            // (lihat migrasi 000400 untuk perbedaan cara per mesin).
+            if (DB::getDriverName() === 'mysql') {
+                $t->string('code_active', 30)
+                    ->storedAs('IF(deleted_at IS NULL, code, NULL)');
+                $t->unique('code_active', 'uq_letter_types_code');
+            }
             $t->index(['is_active', 'sort_order'], 'idx_letter_types_active');
         });
 
@@ -81,7 +102,7 @@ return new class extends Migration
             $t->char('requested_by', 36)->nullable()->comment('Akun pengaju');
             $t->enum('channel', ['online', 'walk_in'])->default('online');
             $t->string('purpose', 255)->nullable();
-            $t->json('form_data')->default(new Expression('(JSON_OBJECT())'));
+            $t->json('form_data')->default($this->jsonDefault('{}'));
 
             $t->enum('status', [
                 'draft', 'diajukan', 'perlu_revisi', 'diverifikasi',
@@ -139,8 +160,20 @@ return new class extends Migration
             $t->string('letter_number', 100);
             $t->unsignedInteger('sequence_number');
             $t->dateTime('issued_at');
-            $t->unsignedSmallInteger('issued_year')
-                ->storedAs('YEAR(issued_at)');
+            /*
+             * Tahun terbit, dihitung basis data. MySQL `YEAR()` tidak ada di
+             * PostgreSQL; `EXTRACT` memulangkan numeric, jadi hasilnya di-cast
+             * agar tipe kolomnya tetap smallint di kedua mesin.
+             *
+             * Keduanya diganti kolom biasa oleh migrasi 000200: tahun kalender
+             * desa tidak sama dengan tahun UTC, dan tidak satu pun dari dua
+             * fungsi ini tahu soal itu.
+             */
+            $t->unsignedSmallInteger('issued_year')->storedAs(
+                DB::getDriverName() === 'pgsql'
+                    ? 'EXTRACT(YEAR FROM issued_at)::smallint'
+                    : 'YEAR(issued_at)'
+            );
             $t->char('issued_by', 36)->comment('Akun yang menyetujui');
             $t->char('signer_official_id', 36)->nullable();
             $t->string('signer_name', 150)->comment('Disalin saat terbit');
@@ -181,9 +214,25 @@ return new class extends Migration
                 ->references('id')->on('letter_requests')->restrictOnDelete();
             $t->foreign('letter_type_id', 'fk_letters_type')
                 ->references('id')->on('letter_types')->restrictOnDelete();
+        });
+
+        /*
+         * Kunci asing rekursif `letters.replaces_letter_id -> letters.id`
+         * dipasang terpisah: grammar PostgreSQL memancarkan `add primary key`
+         * sesudah kunci asing, sehingga di dalam `create` ia menunjuk kunci
+         * unik yang belum ada (lihat migrasi 000300).
+         */
+        Schema::table('letters', function (Blueprint $t): void {
             $t->foreign('replaces_letter_id', 'fk_letters_replaces')
                 ->references('id')->on('letters')->nullOnDelete();
         });
+
+        if (DB::getDriverName() === 'pgsql') {
+            DB::statement(
+                'CREATE UNIQUE INDEX uq_letter_types_code ON letter_types (code)
+                 WHERE deleted_at IS NULL'
+            );
+        }
     }
 
     public function down(): void
