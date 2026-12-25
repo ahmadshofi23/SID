@@ -94,6 +94,21 @@ final class RouteSweepTest extends TestCase
         'two-factor.confirm' => 'prasyarat masuk, bukan fitur',
         'logout' => 'setiap pengguna berhak keluar',
 
+        /*
+         * Akun sendiri. Tidak ada peran yang boleh kehilangan hak mengelola
+         * kata sandi, kontak, dan perangkatnya sendiri — izin granular di
+         * sini justru akan mengunci seseorang dari akunnya. Yang membatasi
+         * bukan izin melainkan identitas: seluruh pengendalinya bekerja pada
+         * $request->user(), jadi tidak ada id yang dapat ditebak untuk
+         * menyentuh akun orang lain. Perubahan yang menyentuh cara masuk
+         * tetap menuntut kata sandi saat ini.
+         */
+        'akun.show' => 'akun milik sendiri, dibatasi identitas bukan izin',
+        'akun.kata-sandi' => 'akun milik sendiri, menuntut kata sandi saat ini',
+        'akun.kontak' => 'akun milik sendiri, menuntut kata sandi saat ini',
+        'akun.kode-pemulihan' => 'akun milik sendiri, menuntut kata sandi saat ini',
+        'akun.keluarkan-perangkat' => 'akun milik sendiri, menuntut kata sandi saat ini',
+
         // Notifikasi milik penggunanya sendiri; dicari lewat relasi miliknya,
         // sehingga notifikasi orang lain menjadi 404.
         'notifikasi.index' => 'hanya notifikasi milik sendiri',

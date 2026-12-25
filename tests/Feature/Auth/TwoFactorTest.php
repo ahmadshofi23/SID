@@ -172,6 +172,32 @@ final class TwoFactorTest extends TestCase
         $this->assertSame($secret, $admin->fresh()->twoFactorSecret());
     }
 
+    #[Test]
+    #[TestDox('Rahasia & kode pemulihan tetap terbaca pada pembacaan berulang')]
+    public function kolom_biner_dapat_dibaca_berkali_kali(): void
+    {
+        // Pada PostgreSQL, kolom bytea datang sebagai STREAM yang hanya dapat
+        // dibaca sekali. Tanpa penjagaan, pemanggil kedua dalam satu request
+        // mendapat string kosong dan 2FA tampak rusak padahal datanya utuh.
+        $admin = $this->enabledTwoFactorAdmin($secret);
+
+        $this->assertSame($secret, $admin->twoFactorSecret());
+        $this->assertSame($secret, $admin->twoFactorSecret(),
+            'Pembacaan kedua rahasia TOTP mengembalikan nilai berbeda — '
+            .'stream bytea habis terbaca pada pembacaan pertama.'
+        );
+
+        $first = $admin->recoveryCodes();
+        $this->assertCount(8, $first);
+        $this->assertSame($first, $admin->recoveryCodes(),
+            'Pembacaan kedua kode pemulihan mengembalikan nilai berbeda.'
+        );
+
+        $this->assertSame([], $admin->getDirty(),
+            'Membaca kolom biner tidak boleh membuat model terhitung berubah.'
+        );
+    }
+
     private function enabledTwoFactorAdmin(?string &$secret): User
     {
         $admin = $this->userWithRole(Role::ADMIN_DESA, withTwoFactor: false);

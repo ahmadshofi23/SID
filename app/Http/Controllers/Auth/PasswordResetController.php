@@ -137,11 +137,22 @@ final class PasswordResetController extends Controller
         DB::table('password_reset_tokens')->where('identifier', $identifier)->delete();
 
         /*
-         * Cabut SEMUA sesi lain. Bila kata sandi di-reset karena diduga
+         * Cabut SEMUA sesi. Bila kata sandi di-reset karena diduga
          * disalahgunakan, membiarkan sesi lama tetap aktif membuat reset
          * menjadi tidak bermakna.
+         *
+         * Stempel `sessions_revoked_at` adalah pencabutan yang sebenarnya:
+         * EnforceSessionPolicy menolak setiap sesi yang dimulai sebelumnya,
+         * pada driver sesi MANA PUN. Penghapusan baris di bawahnya hanya
+         * membersihkan tabel pada driver `database`; sebelum stempel ini ada,
+         * baris itu satu-satunya tindakan di sini — dan pada Redis, yang
+         * dipakai produksi, ia tidak mencabut apa pun sama sekali.
          */
-        DB::table('sessions')->where('user_id', $user->id)->delete();
+        $user->forceFill(['sessions_revoked_at' => now()])->save();
+
+        if (config('session.driver') === 'database') {
+            DB::table('sessions')->where('user_id', $user->id)->delete();
+        }
 
         $this->audit->log('auth.password_reset_completed', $user, actor: $user);
 

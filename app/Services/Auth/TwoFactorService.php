@@ -68,14 +68,7 @@ final class TwoFactorService
      */
     public function confirm(User $user, #[SensitiveParameter] string $secret): array
     {
-        $plainCodes = [];
-        $hashedCodes = [];
-
-        for ($i = 0; $i < self::RECOVERY_CODE_COUNT; $i++) {
-            $code = Str::upper(Str::random(5).'-'.Str::random(5));
-            $plainCodes[] = $code;
-            $hashedCodes[] = Hash::make($code);
-        }
+        [$plainCodes, $hashedCodes] = $this->newRecoveryCodes();
 
         $user->setTwoFactorSecret($secret);
         $user->setRecoveryCodes($hashedCodes);
@@ -85,6 +78,53 @@ final class TwoFactorService
         $this->audit->log(AuditLogger::ACTION_2FA_ENABLED, $user, actor: $user);
 
         return $plainCodes;
+    }
+
+    /**
+     * Terbitkan ulang kode pemulihan, membatalkan yang lama.
+     *
+     * MENGAPA PERLU ADA: kode pemulihan habis dipakai satu per satu
+     * (consumeRecoveryCode menghapusnya), dan sebelum ini tidak ada cara
+     * menambahnya kembali selain mencabut 2FA lalu memasangnya ulang —
+     * yang hanya dapat dilakukan Admin Desa, dan bagi Admin Desa terakhir
+     * berarti tidak dapat dilakukan siapa pun.
+     *
+     * Yang lama dibatalkan SELURUHNYA, bukan ditambah: kode yang tercetak di
+     * kertas lama harus berhenti berlaku begitu kertas baru dicetak, kalau
+     * tidak, kertas yang dikira sudah tidak berlaku tetap membuka akun.
+     *
+     * @return list<string> kode dalam BENTUK TERANG — hanya kali ini
+     *                      ditampilkan; yang disimpan hash-nya.
+     */
+    public function regenerateRecoveryCodes(User $user): array
+    {
+        [$plainCodes, $hashedCodes] = $this->newRecoveryCodes();
+
+        $user->setRecoveryCodes($hashedCodes);
+        $user->save();
+
+        $this->audit->log('auth.recovery_codes_regenerated', $user, context: [
+            'jumlah' => count($plainCodes),
+        ], actor: $user);
+
+        return $plainCodes;
+    }
+
+    /**
+     * @return array{0: list<string>, 1: list<string>} [terang, hash]
+     */
+    private function newRecoveryCodes(): array
+    {
+        $plainCodes = [];
+        $hashedCodes = [];
+
+        for ($i = 0; $i < self::RECOVERY_CODE_COUNT; $i++) {
+            $code = Str::upper(Str::random(5).'-'.Str::random(5));
+            $plainCodes[] = $code;
+            $hashedCodes[] = Hash::make($code);
+        }
+
+        return [$plainCodes, $hashedCodes];
     }
 
     /**

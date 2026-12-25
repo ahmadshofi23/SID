@@ -102,7 +102,7 @@ final class LoginController extends Controller
 
         $this->completeLogin($request, $user, (bool) $request->boolean('remember'));
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route($user->homeRoute()));
     }
 
     public function destroy(Request $request): RedirectResponse

@@ -26,6 +26,8 @@ use Illuminate\Support\Str;
  * @property string $status
  * @property int $failed_login_count
  * @property Carbon|null $locked_until
+ * @property Carbon|null $last_login_at
+ * @property Carbon|null $sessions_revoked_at
  * @property Carbon|null $two_factor_confirmed_at
  * @property string|null $verification_method
  * @property string|null $verification_document_path
@@ -48,7 +50,7 @@ final class User extends Authenticatable implements AuthenticatableContract
     protected $guarded = [
         'id', 'status', 'resident_id', 'email_active', 'phone_active',
         'failed_login_count', 'locked_until', 'verified_by', 'verified_at',
-        'two_factor_secret', 'two_factor_recovery_codes',
+        'two_factor_secret', 'two_factor_recovery_codes', 'sessions_revoked_at',
     ];
 
     protected $hidden = [
@@ -80,6 +82,7 @@ final class User extends Authenticatable implements AuthenticatableContract
             'verified_at' => 'datetime',
             'locked_until' => 'datetime',
             'last_login_at' => 'datetime',
+            'sessions_revoked_at' => 'datetime',
             'must_change_password' => 'boolean',
             'created_at' => 'datetime',
             'updated_at' => 'datetime',

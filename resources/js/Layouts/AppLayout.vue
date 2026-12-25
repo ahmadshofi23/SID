@@ -285,12 +285,30 @@ function logout(): void {
                         <Moon v-else class="size-5" aria-hidden="true" />
                     </button>
 
-                    <div class="mx-1 hidden text-right sm:block">
-                        <p class="text-sm font-medium leading-tight">{{ user?.name }}</p>
-                        <p class="text-xs text-content-tertiary">
+                    <!--
+                      Nama pengguna sekaligus pintu ke akunnya sendiri —
+                      tempat orang memang mencarinya, bukan di dalam menu
+                      Pengaturan yang berisi aturan DESA.
+                    -->
+                    <Link
+                        href="/akun"
+                        class="mx-1 hidden rounded-lg px-2 py-1 text-right transition-colors
+                               hover:bg-surface-hover sm:block"
+                    >
+                        <span class="block text-sm font-medium leading-tight">{{ user?.name }}</span>
+                        <span class="block text-xs text-content-tertiary">
                             {{ user?.role_labels.join(', ') }}
-                        </p>
-                    </div>
+                        </span>
+                    </Link>
+
+                    <Link
+                        href="/akun"
+                        class="flex size-10 items-center justify-center rounded-lg text-content-secondary
+                               transition-colors hover:bg-surface-hover sm:hidden"
+                        aria-label="Akun saya"
+                    >
+                        <CircleUser class="size-5" aria-hidden="true" />
+                    </Link>
 
                     <button
                         type="button"

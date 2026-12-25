@@ -7,6 +7,7 @@ use App\Http\Controllers\Admin\OfficialController;
 use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VillageProfileController;
+use App\Http\Controllers\Auth\AccountController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -211,6 +212,29 @@ Route::middleware('auth')->group(function (): void {
         ->name('two-factor.confirm');
 
     Route::get('dashboard', DashboardController::class)->name('dashboard');
+
+    /* ----------------------- Akun sendiri (Sprint 8) -------------------
+     | FR-AUT-06, FR-AUT-07, docs/07 §2.2.
+     |
+     | TANPA izin granular, dan itu disengaja: setiap pengguna berhak
+     | mengelola akunnya sendiri, dan tidak ada peran yang boleh kehilangan
+     | hak itu. Yang membatasi bukan izin melainkan identitas — seluruh
+     | pengendalinya bekerja pada $request->user(), sehingga tidak ada id
+     | yang dapat ditebak untuk menyentuh akun orang lain.
+     |
+     | Di luar prefix `warga`: layar ini milik semua peran, dan warga yang
+     | akunnya belum aktif justru tidak boleh terkunci dari kata sandinya
+     | sendiri oleh middleware portal warga.
+     */
+    Route::get('akun', [AccountController::class, 'show'])->name('akun.show');
+    Route::post('akun/kata-sandi', [AccountController::class, 'updatePassword'])
+        ->middleware('throttle:10,60')->name('akun.kata-sandi');
+    Route::post('akun/kontak', [AccountController::class, 'updateContact'])
+        ->middleware('throttle:10,60')->name('akun.kontak');
+    Route::post('akun/kode-pemulihan', [AccountController::class, 'regenerateRecoveryCodes'])
+        ->middleware('throttle:5,60')->name('akun.kode-pemulihan');
+    Route::post('akun/keluarkan-perangkat', [AccountController::class, 'revokeSessions'])
+        ->middleware('throttle:10,60')->name('akun.keluarkan-perangkat');
 
     /* ---------------------- Kependudukan (Sprint 2) --------------------- */
     Route::prefix('kependudukan')->group(function (): void {

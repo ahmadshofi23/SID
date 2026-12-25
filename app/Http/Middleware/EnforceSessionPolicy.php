@@ -37,6 +37,33 @@ final class EnforceSessionPolicy
             return $this->endSession($request, 'Akun Anda tidak lagi aktif. Hubungi Admin Desa.');
         }
 
+        /*
+         * PENCABUTAN SESI MENYELURUH — FR-AUT-07, docs/08 §3.
+         *
+         * Diperiksa SEBELUM cabang warga, karena warga justru yang paling
+         * mungkin memakai ponsel pinjaman atau komputer balai desa, dan
+         * tombol "keluarkan semua perangkat" dibuat untuk mereka juga.
+         *
+         * Perbandingan stempel waktu, bukan penghapusan baris `sessions`:
+         * penghapusan hanya bekerja pada driver sesi `database`, sedangkan
+         * produksi memakai Redis yang tidak punya indeks per pengguna. Di
+         * sana perintah hapus berhasil tanpa mencabut apa pun — lihat
+         * migrasi 2026_01_09_000100.
+         */
+        $revokedAt = $user->sessions_revoked_at;
+
+        if ($revokedAt !== null) {
+            $startedAt = (int) $request->session()->get('auth.started_at', 0);
+
+            if ($startedAt < $revokedAt->getTimestamp()) {
+                return $this->endSession(
+                    $request,
+                    'Sesi Anda diakhiri karena akun ini dikeluarkan dari semua perangkat. '
+                    .'Silakan masuk kembali.'
+                );
+            }
+        }
+
         if ($user->hasRole('warga')) {
             return $next($request);
         }

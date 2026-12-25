@@ -69,7 +69,7 @@ final class TwoFactorController extends Controller
         Cache::forget("2fa:challenge:{$challenge}");
         $this->login->completeLogin($request, $user, (bool) ($data['remember'] ?? false));
 
-        return redirect()->intended(route('dashboard'));
+        return redirect()->intended(route($user->homeRoute()));
     }
 
     /** Pemasangan 2FA (wajib untuk Admin Desa & Kepala Desa). */
@@ -79,7 +79,7 @@ final class TwoFactorController extends Controller
         $user = $request->user();
 
         if ($user->hasTwoFactorEnabled()) {
-            return redirect()->route('dashboard')
+            return redirect()->route($user->homeRoute())
                 ->with('status', 'Verifikasi dua langkah sudah aktif untuk akun Anda.');
         }
 
