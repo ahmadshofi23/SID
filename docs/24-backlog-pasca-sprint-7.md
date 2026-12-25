@@ -646,6 +646,17 @@ ketergantungannya.
 > sama sekali. Penyiapan basis data karena itu menjadi bagian dari PERINTAH
 > server (`migrate:fresh --seed && artisan serve`), dan globalSetup dihapus.
 >
+> **Perendernya di CI adalah Gotenberg, bukan Chromium runner.** Chromium milik
+> Playwright menolak berjalan tanpa sandbox di runner GitHub, dan kegagalannya
+> diam: surat terbit, nomornya keluar, berkas PDF-nya tidak pernah ada.
+> Menambahkan `--no-sandbox` pada kode aplikasi akan melonggarkan pengaman
+> peramban di jalur yang juga dipakai desa yang memasang SID di satu server
+> tanpa kontainer — jadi yang dijalankan di CI adalah Gotenberg sebagai layanan,
+> perender yang SAMA dengan produksi (ADR-003). Mesin pengembang tetap memakai
+> `PDF_DRIVER=chrome` (KEP-013 §3). Catatan kecil yang mahal: citra Gotenberg
+> tidak memuat curl maupun wget, sehingga `--health-cmd` dari dalam kontainer
+> selalu gagal; kesiapannya ditunggu dari runner.
+>
 > **Dua jebakan lagi, keduanya hanya muncul di CI.** (a) `sid:generate-pii-keys`
 > hanya MENCETAK kunci untuk disalin manusia — ia tidak menulis `.env`; di
 > ci.yml hal itu tidak terasa karena PHPUnit mengambil kuncinya dari

@@ -146,8 +146,10 @@ Dijalankan pada: Chrome desktop, Chrome Android (375 px), Safari iOS.
 > **Playwright, bukan Laravel Dusk:** Dusk hanya mengemudikan ChromeDriver,
 > sehingga dua dari tiga target di atas di luar jangkauannya sejak awal.
 >
-> Yang diuji sungguhan, bukan ditiru: PDF surat benar-benar dirender Chromium
-> (bukan `FakePdfRenderer` yang dipakai PHPUnit), berkas syarat benar-benar
+> Yang diuji sungguhan, bukan ditiru: PDF surat benar-benar dirender dan
+> diunduh — bukan `FakePdfRenderer` yang dipakai PHPUnit — oleh Chromium di
+> mesin pengembang dan oleh **Gotenberg** di CI, yakni perender yang sama dengan
+> produksi (ADR-003). Berkas syarat benar-benar
 > diunggah dan diperiksa isinya, dan kode 2FA dibangkitkan dengan perintah
 > aplikasi sendiri (`sid:totp`) alih-alih algoritmanya disalin ke uji — salinan
 > algoritma akan tetap lulus seandainya aplikasi menghitungnya keliru.
