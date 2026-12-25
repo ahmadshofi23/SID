@@ -1,0 +1,109 @@
+name: E2E
+
+# KAPAN INI BERJALAN — docs/09 §4.4: "dijalankan di CI malam & sebelum rilis".
+#
+# BUKAN pada setiap push, dan itu keputusan sadar. Satu jalan E2E menyiapkan
+# basis data dari nol, membangun aset, mengunduh mesin peramban, lalu
+# menjalankan tiga alur yang masing-masing melewati belasan halaman. Dipasang
+# sebagai gerbang setiap push, ia menambah menit pada setiap perubahan satu
+# baris — dan gerbang yang lambat adalah gerbang yang akan dimatikan orang.
+#
+# Yang menjaga setiap push tetap ci.yml (Pint, PHPStan, vue-tsc, 727 uji
+# PHPUnit). Uji E2E menjawab pertanyaan lain: apakah alur kritis masih utuh
+# ketika seluruh bagian dipasang bersama di peramban sungguhan.
+on:
+  schedule:
+    # 19.00 UTC = 02.00 WIB — sesudah hari kerja desa berakhir, sehingga
+    # kegagalannya sudah tersedia sebelum jam kerja berikutnya dimulai.
+    - cron: '0 19 * * *'
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  e2e:
+    name: Alur Kritis (E2E-01, 02, 06)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+
+    services:
+      postgres:
+        # PostgreSQL 18, sama dengan ci.yml dan mesin pengembangan (KEP-022).
+        image: postgres:18
+        env:
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: sid_desa_e2e
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd="pg_isready -U postgres"
+          --health-interval=10s --health-timeout=5s --health-retries=5
+
+    env:
+      APP_ENV: local
+      APP_URL: http://127.0.0.1:8001
+      DB_CONNECTION: pgsql
+      PG_HOST: 127.0.0.1
+      PG_PORT: 5432
+      PG_DATABASE: sid_desa_e2e
+      PG_USERNAME: postgres
+      PG_PASSWORD: postgres
+      # Tanpa redis dan tanpa worker: sesi & tembolok di berkas, antrean sync.
+      SESSION_DRIVER: file
+      CACHE_STORE: file
+      QUEUE_CONNECTION: sync
+      E2E_PHP: php
+
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.4'
+          extensions: mbstring, pdo_pgsql, bcmath, intl, gd, zip, sodium
+          coverage: none
+
+      - name: Pasang dependensi
+        run: composer install --prefer-dist --no-interaction --no-progress
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Bangun aset
+        run: npm ci && npm run build
+
+      - name: Pasang peramban Playwright
+        # Ketiga mesin: docs/09 §4.4 menuntut Chrome desktop, Chrome Android
+        # 375 px, dan Safari iOS — yang terakhir hanya ada lewat WebKit.
+        run: npx playwright install --with-deps chromium webkit
+
+      - name: Siapkan lingkungan
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan sid:generate-pii-keys > /dev/null
+
+      - name: Tunjuk Chromium sebagai perender PDF
+        # E2E-01 mengunduh PDF surat SUNGGUHAN, jadi perendernya harus ada.
+        # Produksi memakai Gotenberg (kontainer terpisah, ADR-003); di sini
+        # Chromium milik Playwright dipakai langsung — hasil tata letaknya sama
+        # karena ukuran kertas ditentukan CSS `@page` pada template, bukan oleh
+        # opsi driver (KEP-013 §4).
+        run: |
+          echo "PDF_DRIVER=chrome" >> .env
+          echo "CHROME_BINARY=$(node -e "console.log(require('playwright').chromium.executablePath())")" >> .env
+
+      - name: Jalankan alur kritis
+        run: npx playwright test
+
+      - name: Simpan jejak kegagalan
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: jejak-e2e
+          path: storage/e2e/hasil
+          retention-days: 7

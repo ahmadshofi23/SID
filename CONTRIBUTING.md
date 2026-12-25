@@ -132,6 +132,39 @@ make check     # pint + phpstan + seluruh pengujian — sama dengan CI
 
 Definition of Done lengkap ada di `docs/09-testing-qa.md` §8.
 
+## Uji alur kritis di peramban (E2E)
+
+Tidak termasuk `make check` dan tidak berjalan pada setiap push — lihat
+`.github/workflows/e2e.yml`. Dijalankan di CI malam dan sebelum rilis
+(docs/09 §4.4), atau di mesin sendiri ketika mengubah alur pengajuan surat,
+verifikasi akun warga, atau pengaduan:
+
+```bash
+npx playwright install chromium webkit    # sekali saja, ~185 MB
+npm run e2e                               # ketiga alur × tiga peramban
+```
+
+Sempitkan bila sedang menelusuri satu hal:
+
+```bash
+npm run e2e -- --project=chrome-desktop e2e-01
+```
+
+Uji ini memakai **basis data sendiri** (`sid_desa_e2e`) dan menyemainya ulang
+dari nol sebelum tiap alur, jadi ia tidak akan menyentuh `sid_desa`. Buat
+basisnya sekali:
+
+```bash
+createdb -h /Applications/ServBay/tmp -U mac sid_desa_e2e
+```
+
+Surat yang diterbitkannya **benar-benar dirender menjadi PDF** oleh Chromium
+lewat `PDF_DRIVER=chrome`, jadi `CHROME_BINARY` di `.env` harus menunjuk ke
+peramban yang ada. Kegagalan paling sering bukan pada kode yang baru diubah,
+melainkan pada dua hal ini: kode TOTP yang dipakai ulang dalam jendela 30 detik
+yang sama, dan hitungan pembatas laju yang menumpuk antar-alur — keduanya sudah
+ditangani di `tests/E2E/bantu.ts`, dan keterangannya ada di sana.
+
 ## Catatan versi MySQL
 
 Produksi menargetkan **MySQL 8.0**. Mesin pengembang boleh memakai versi lebih

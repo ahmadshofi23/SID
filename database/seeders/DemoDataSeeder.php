@@ -133,6 +133,15 @@ final class DemoDataSeeder extends Seeder
             ['admin@teluksentosa.desa.id', 'Siti Rohmah (Sekdes)', Role::ADMIN_DESA, null, null],
             ['kades@teluksentosa.desa.id', 'Budi Santoso', Role::KEPALA_DESA, null, null],
             ['kasi.pem@teluksentosa.desa.id', 'Ahmad Fauzi', Role::KASI_PEMERINTAHAN, null, null],
+            /*
+             * Kasi Kesejahteraan ikut disemai sejak butir 15 docs/24. Tanpa
+             * akun ini, SKTM — surat yang paling sering diminta warga — tidak
+             * dapat diproses sampai selesai di desa contoh: langkah
+             * pemeriksaannya kewenangan kasi_kesejahteraan (docs/13 §5.1), dan
+             * satu-satunya jalan keluarnya adalah memakai Admin Desa, yang
+             * justru melewati pemeriksaan peran yang sedang diuji.
+             */
+            ['kasi.kesra@teluksentosa.desa.id', 'Nur Aisyah (Kasi Kesra)', Role::KASI_KESEJAHTERAAN, null, null],
             ['operator@teluksentosa.desa.id', 'Rina Operator', Role::OPERATOR, null, null],
             ['kadus.krajan@teluksentosa.desa.id', 'Sugianto (Kadus Krajan)', Role::KEPALA_DUSUN, $dusunKrajan->id, null],
             ['kadus.sido@teluksentosa.desa.id', 'Marwan (Kadus Sidomulyo)', Role::KEPALA_DUSUN, $dusunSidomulyo->id, null],

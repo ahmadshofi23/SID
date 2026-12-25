@@ -135,6 +135,36 @@ untuk setiap peran in [AD, KD, KK, KS, OP, WG, PW, anonim]:
 
 Dijalankan pada: Chrome desktop, Chrome Android (375 px), Safari iOS.
 
+> **Status (26 Desember 2026, butir 15 docs/24).** **E2E-01, E2E-02, dan E2E-06
+> sudah otomatis** dengan Playwright — `tests/E2E/`, dijalankan `npm run e2e`,
+> dan di CI lewat `.github/workflows/e2e.yml` (terjadwal malam + manual, BUKAN
+> gerbang tiap push: satu jalan penuh menyiapkan basis data, membangun aset, dan
+> mengunduh mesin peramban, dan gerbang yang lambat adalah gerbang yang akan
+> dimatikan orang). Ketiganya berjalan di **ketiga target di atas** — 9 jalan
+> uji, ±3,5 menit.
+>
+> **Playwright, bukan Laravel Dusk:** Dusk hanya mengemudikan ChromeDriver,
+> sehingga dua dari tiga target di atas di luar jangkauannya sejak awal.
+>
+> Yang diuji sungguhan, bukan ditiru: PDF surat benar-benar dirender Chromium
+> (bukan `FakePdfRenderer` yang dipakai PHPUnit), berkas syarat benar-benar
+> diunggah dan diperiksa isinya, dan kode 2FA dibangkitkan dengan perintah
+> aplikasi sendiri (`sid:totp`) alih-alih algoritmanya disalin ke uji — salinan
+> algoritma akan tetap lulus seandainya aplikasi menghitungnya keliru.
+>
+> **E2E-03, 04, 05, 07–13 belum.** Urutan berikutnya yang masuk akal: E2E-07
+> (pengaduan anonim — janji privasi, RULE-09), E2E-11 (katalog 8 surat bawaan),
+> lalu E2E-05 dan E2E-13 yang sama-sama tentang data kematian keluar dari
+> statistik.
+>
+> Dua temuan dari pengerjaannya, keduanya sudah diperbaiki di tempat lain:
+> desa contoh **tidak punya akun Kasi Kesejahteraan**, sehingga SKTM — surat
+> yang paling sering diminta warga — tidak dapat diproses sampai selesai dalam
+> demo mana pun (ditambahkan di `DemoDataSeeder`); dan kunci pembatas laju
+> Laravel untuk permintaan tanpa pengguna masuk **hanya berdasarkan IP**, bukan
+> rute, sehingga seluruh rute ber-throttle yang dilewati tamu berbagi satu
+> hitungan (keterangannya di `tests/E2E/bantu.ts`).
+
 ### 4.5 Uji Non-Fungsional
 | Jenis | Metode | Kriteria lulus |
 |-------|--------|----------------|

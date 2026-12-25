@@ -43,3 +43,6 @@ coverage.xml
 # berarti apa pun di mesin lain (tests/Load/README.md)
 /tests/Load/data-uji.json
 /tests/Load/hasil-*.json
+
+# Hasil uji E2E (jejak, tangkapan layar) — dibuat ulang tiap kali uji jalan.
+/storage/e2e

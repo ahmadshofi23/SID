@@ -408,7 +408,7 @@ Kebutuhan berprioritas M/S di docs/03 yang belum punya implementasi.
 
 | Kebutuhan | Keadaan |
 |-----------|---------|
-| Uji E2E peramban (docs/09 §4.4, 13 skenario) | Tidak ada Playwright/Dusk |
+| Uji E2E peramban (docs/09 §4.4, 13 skenario) | Playwright terpasang; **3 dari 13 otomatis** (E2E-01, 02, 06 — butir 15) |
 | NFR-USA-07 Bantuan kontekstual & *onboarding* per peran | Tidak ada |
 | docs/21 §6: uji penetrasi pihak ketiga, DAST (ZAP) di CI | Belum |
 
@@ -473,7 +473,7 @@ ketergantungannya.
 | 12 | ✅ Pencarian isi portal | FR-PRT-09 | selesai |
 | 13 | ✅ Pengelolaan tabel referensi | FR-ADM-09 | selesai |
 | 14 | ✅ Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | selesai |
-| 15 | Uji E2E peramban untuk E2E-01, 02, 06 (paling akhir, setelah fitur stabil) | docs/09 §4.4 | 3 hari |
+| 15 | ✅ Uji E2E peramban untuk E2E-01, 02, 06 | docs/09 §4.4 | selesai |
 
 > **Butir 13 — dikerjakan 26 Desember 2026.** Dua belas tabel `ref_*` kini dapat
 > dikelola dari `/pengaturan/referensi` (`pengaturan.lihat` untuk membaca,
@@ -584,6 +584,63 @@ ketergantungannya.
 > unggahan sepuluh foto yang berkas kedelapannya ditolak meninggalkan tujuh
 > foto tersimpan, petugas menekan unggah ulang, dan tujuh foto itu masuk dua
 > kali. Keduanya ikut ditemukan lewat pencarian portal (butir 12).
+
+> **Butir 15 — dikerjakan 26 Desember 2026.** Playwright terpasang
+> (`playwright.config.ts`, `tests/E2E/`), dan tiga alur kritis docs/09 §4.4
+> berjalan otomatis: E2E-01 (warga daftar → diverifikasi → ajukan SKTM →
+> diverifikasi Kasi → disetujui Kades → unduh PDF → kode terverifikasi sah),
+> E2E-02 (layanan loket: operator → Kasi → Kades → cetak), dan E2E-06
+> (pengaduan: lapor → tugaskan → tindak lanjut → selesai → pelapor melihat
+> hasil). Ketiganya di **ketiga target docs/09** — Chrome desktop, Chrome
+> Android 375 px, Safari iOS (WebKit) — total 9 jalan uji, ±3,5 menit.
+>
+> **Playwright, bukan Dusk:** Dusk hanya mengemudikan ChromeDriver, sehingga dua
+> dari tiga target itu di luar jangkauannya sejak awal. Menambah Dusk sekarang
+> berarti menambah perkakas kedua nanti.
+>
+> **Tidak dipasang sebagai gerbang tiap push.** `.github/workflows/e2e.yml`
+> berjalan terjadwal (02.00 WIB) dan manual, persis seperti bunyi docs/09 §4.4.
+> Satu jalan penuh menyiapkan basis data dari nol, membangun aset, dan mengunduh
+> mesin peramban; dipasang pada setiap perubahan satu baris, ia menjadi gerbang
+> lambat — dan gerbang lambat adalah gerbang yang akan dimatikan orang. Yang
+> menjaga tiap push tetap ci.yml.
+>
+> **Satu uji per alur, bukan delapan uji per langkah.** Alur ini bernilai justru
+> karena tidak terputus: akun yang mengajukan surat adalah akun yang baru saja
+> disetujui petugas, dan kode yang diverifikasi berasal dari surat yang baru saja
+> diterbitkan. Dipecah menjadi potongan berdata semaian, tiap potongan akan tetap
+> lulus walau sambungannya putus — dan sambungan itulah yang paling sering rusak.
+>
+> **Yang diuji sungguhan, bukan ditiru:** PDF benar-benar dirender Chromium
+> (PHPUnit memakai FakePdfRenderer), berkas syarat benar-benar diunggah dan
+> diperiksa isinya oleh FileSignature, dan kode 2FA dibangkitkan lewat perintah
+> aplikasi sendiri (`sid:totp`) alih-alih algoritmanya disalin ke TypeScript —
+> salinan algoritma akan tetap lulus seandainya aplikasi menghitungnya keliru.
+> Tiap peran memakai konteks peramban sendiri, sebagaimana orang-orang itu
+> memang memakai perangkat masing-masing.
+>
+> **Dua temuan dari pengerjaannya, keduanya nyata:**
+>
+> 1. **Desa contoh tidak punya akun Kasi Kesejahteraan.** Langkah pemeriksaan
+>    SKTM adalah kewenangan peran itu (docs/13 §5.1), sehingga surat yang paling
+>    sering diminta warga tidak dapat diproses sampai selesai dalam demo mana pun
+>    — satu-satunya jalan keluarnya memakai Admin Desa, yang justru melewati
+>    pemeriksaan peran itu sendiri. `kasi.kesra@teluksentosa.desa.id`
+>    ditambahkan ke `DemoDataSeeder`.
+> 2. **Kunci pembatas laju Laravel untuk tamu hanya berdasarkan IP, bukan rute.**
+>    Seluruh rute ber-`throttle` yang dilewati pengunjung yang belum masuk —
+>    POST /masuk, /daftar, /pengaduan, verifikasi dua langkah, pelacakan
+>    pengaduan — berbagi SATU hitungan per alamat IP. Ini perilaku kerangka
+>    kerja, bukan kekeliruan aplikasi, tetapi perlu diketahui: satu kantor desa
+>    di belakang satu IP publik berbagi jatah itu bersama-sama. Di uji, hitungan
+>    dinolkan antar-alur; di produksi, ini pertanyaan terbuka yang layak ditinjau
+>    bila ada keluhan "terlalu banyak permintaan" dari warga yang tidak merasa
+>    melakukan apa-apa.
+>
+> **Sepuluh skenario sisanya belum otomatis.** Urutan berikutnya yang masuk akal:
+> E2E-07 (pengaduan anonim — janji privasi RULE-09), E2E-11 (katalog 8 surat
+> bawaan), lalu E2E-05 dan E2E-13 yang sama-sama tentang data kematian keluar
+> dari statistik.
 
 **Sengaja ditaruh rendah:** editor WYSIWYG template dan pencarian toleran salah
 ketik. Keduanya kenyamanan, bukan penghalang; katalog 22 template bawaan sudah
