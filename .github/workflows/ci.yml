@@ -19,7 +19,7 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_mysql, bcmath, intl, gd, zip, sodium
+          extensions: mbstring, pdo_pgsql, bcmath, intl, gd, zip, sodium
           coverage: none
           tools: composer:v2
 
@@ -77,18 +77,27 @@ jobs:
     runs-on: ubuntu-latest
 
     services:
-      mysql:
-        # DIKUNCI KE 8.0 SECARA SENGAJA.
-        # Target produksi adalah MySQL 8.0 (KEP-002), sementara mesin
-        # pengembang mungkin memakai versi lebih baru. CI-lah yang menangkap
-        # pemakaian fitur yang tidak tersedia di 8.0 — bukan server produksi.
-        image: mysql:8.0
+      postgres:
+        # PostgreSQL 18, MENGIKUTI MESIN PENGEMBANGAN (KEP-022).
+        #
+        # Versi dikunci agar CI memakai mesin yang sama dengan mesin tempat
+        # kode ini ditulis. Versi minimum yang didukung belum ditetapkan, dan
+        # selama belum, menjalankan CI di versi lain hanya melaporkan
+        # kegagalan tentang pertanyaan yang belum diputuskan.
+        #
+        # TIDAK ADA LAYANAN MySQL DI SINI, DAN ITU KEPUTUSAN SADAR. Kode masih
+        # memuat cabang khusus MySQL — kolom generated untuk RULE-01/RULE-02,
+        # FIELD(), ON DUPLICATE KEY, CONVERT_TZ — dan sejak commit ini tidak
+        # satu pun dijalani uji. Cabang itu boleh dianggap rusak sampai ada
+        # yang menjalankannya lagi (KEP-022).
+        image: postgres:18
         env:
-          MYSQL_ROOT_PASSWORD: root
-          MYSQL_DATABASE: sid_desa_test
-        ports: ['3306:3306']
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_USER: postgres
+          POSTGRES_DB: sid_desa_test
+        ports: ['5432:5432']
         options: >-
-          --health-cmd="mysqladmin ping -proot"
+          --health-cmd="pg_isready -U postgres"
           --health-interval=10s --health-timeout=5s --health-retries=5
 
       redis:
@@ -104,7 +113,10 @@ jobs:
       - uses: shivammathur/setup-php@v2
         with:
           php-version: '8.4'
-          extensions: mbstring, pdo_mysql, bcmath, intl, gd, zip, sodium
+          # pdo_pgsql saja: pdo_mysql sengaja TIDAK dipasang, agar pemakaian
+          # jalur MySQL gagal terang-terangan di sini alih-alih diam-diam
+          # dianggap teruji (KEP-022).
+          extensions: mbstring, pdo_pgsql, bcmath, intl, gd, zip, sodium
           coverage: xdebug
 
       - name: Pasang dependensi
@@ -126,12 +138,18 @@ jobs:
           php artisan key:generate
           php artisan sid:generate-pii-keys > /dev/null
 
-      - name: Jalankan migrasi (MySQL 8.0)
+      # DB_CONNECTION ditulis ulang di sini, bukan sekadar diwarisi dari
+      # .env.example: phpunit.xml memaksanya ke pgsql untuk langkah uji,
+      # sehingga langkah artisan inilah satu-satunya yang akan diam-diam
+      # memakai koneksi lain bila .env.example kelak berubah.
+      - name: Jalankan migrasi (PostgreSQL 18)
         env:
-          DB_HOST: 127.0.0.1
-          DB_DATABASE: sid_desa_test
-          DB_USERNAME: root
-          DB_PASSWORD: root
+          DB_CONNECTION: pgsql
+          PG_HOST: 127.0.0.1
+          PG_PORT: 5432
+          PG_DATABASE: sid_desa_test
+          PG_USERNAME: postgres
+          PG_PASSWORD: postgres
         run: php artisan migrate --force
 
       # Lima penyemai, BUKAN `db:seed` penuh.
@@ -146,35 +164,38 @@ jobs:
       # lagi seperti yang diharapkan.
       - name: Semai data fondasi (izin, peran, wilayah, jenis surat)
         env:
-          DB_HOST: 127.0.0.1
-          DB_DATABASE: sid_desa_test
-          DB_USERNAME: root
-          DB_PASSWORD: root
+          DB_CONNECTION: pgsql
+          PG_HOST: 127.0.0.1
+          PG_PORT: 5432
+          PG_DATABASE: sid_desa_test
+          PG_USERNAME: postgres
+          PG_PASSWORD: postgres
         run: |
           for seeder in ReferenceSeeder PermissionSeeder RoleSeeder VillageSeeder LetterTypeSeeder; do
             php artisan db:seed --class="$seeder" --force
           done
 
       # --------------------------------------------------------------------
-      # Lapis WAJIB. Tanpa Row-Level Security (MySQL, KEP-002), dua tahap
+      # Lapis WAJIB. Tanpa Row-Level Security (KEP-001 menghapus kebutuhannya),
+      # dua tahap
       # berikut adalah satu-satunya verifikasi otomatis bahwa pembatasan
       # wilayah & keluarga benar-benar bekerja. Kegagalannya MEMBLOKIR RILIS
       # dan tidak boleh dilewati dengan alasan apa pun.
       # --------------------------------------------------------------------
       - name: "WAJIB — Batas lapis repository"
-        env: { DB_HOST: 127.0.0.1, DB_USERNAME: root, DB_PASSWORD: root }
+        env: { PG_HOST: 127.0.0.1, PG_PORT: 5432, PG_USERNAME: postgres, PG_PASSWORD: postgres }
         run: ./vendor/bin/phpunit --testsuite Architecture
 
       - name: "WAJIB — Matriks otorisasi (wilayah & keluarga)"
-        env: { DB_HOST: 127.0.0.1, DB_USERNAME: root, DB_PASSWORD: root }
+        env: { PG_HOST: 127.0.0.1, PG_PORT: 5432, PG_USERNAME: postgres, PG_PASSWORD: postgres }
         run: ./vendor/bin/phpunit --testsuite Authorization
 
       - name: Uji unit & fitur
-        env: { DB_HOST: 127.0.0.1, DB_USERNAME: root, DB_PASSWORD: root }
+        env: { PG_HOST: 127.0.0.1, PG_PORT: 5432, PG_USERNAME: postgres, PG_PASSWORD: postgres }
         run: ./vendor/bin/phpunit --testsuite Unit,Feature
 
       - name: Cakupan uji (ambang NFR-MNT-01)
-        env: { DB_HOST: 127.0.0.1, DB_USERNAME: root, DB_PASSWORD: root }
+        env: { PG_HOST: 127.0.0.1, PG_PORT: 5432, PG_USERNAME: postgres, PG_PASSWORD: postgres }
         run: |
           ./vendor/bin/phpunit --coverage-text --coverage-clover=coverage.xml
           php -r '

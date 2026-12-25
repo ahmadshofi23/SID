@@ -1231,7 +1231,7 @@ alasan ini, dan ditandai "(akun dihapus)" di layar.
 ---
 
 ## KEP-022 — Kode berjalan di **dua mesin basis data**, dan PostgreSQL dipakai di pengembangan
-**Tanggal:** 2026-12-25 · **Status:** **Usulan — menunggu Pemilik proyek** · **Kategori:** basis data, portabilitas, risiko rilis
+**Tanggal:** 2026-12-25 · **Status:** **Sebagian diputuskan** (gerbang CI: PostgreSQL saja — lihat §Keputusan yang diambil) · **Kategori:** basis data, portabilitas, risiko rilis
 **Melengkapi:** KEP-002, yang memilih MySQL 8 justru **di atas** PostgreSQL
 
 **Entri ini ditulis SETELAH kodenya ada, dan itu bagian dari keputusannya.**
@@ -1322,6 +1322,38 @@ ditemukan persis begitu, dan tiga di antaranya gagal tanpa gejala.
    Bila tidak, cabang yang tidak dipakai sebaiknya dibuang — kode bercabang
    mesin yang tidak pernah dijalankan lebih berbahaya daripada tidak ada.
 
-> Selama ketiganya belum dijawab, **CI tetap merah** dan status "Siap UAT"
-> (M5) tidak dapat dipertanggungjawabkan: gerbang rilis docs/09 §4.3
-> mensyaratkan `RouteSweepTest` lulus di CI, bukan di mesin pengembang.
+> Selama nomor 1 dan 3 belum dijawab, docs/10 dan KEP-002 masih menyebut
+> mesin yang berbeda dari yang dipakai menjalankan uji.
+
+### Keputusan yang diambil — 2026-12-25
+
+**Pertanyaan nomor 2 dijawab: CI mengikuti mesin pengembangan, PostgreSQL
+saja.** Satu layanan `postgres:18`, `pdo_pgsql` tanpa `pdo_mysql`, dan
+`.env.example` beralih ke `DB_CONNECTION=pgsql`. Tiga sebab CI merah di
+konsekuensi nomor 2 di atas ditutup seluruhnya.
+
+**Dan konsekuensinya diterima dengan sadar: jalur MySQL tidak lagi dijalani
+uji mana pun.** Yang berhenti dijaga, dan masing-masing perlu disebut karena
+kodenya masih ada dan akan terbaca seolah-olah hidup:
+
+- **RULE-01 dan RULE-02 di MySQL**, yang ditegakkan kolom generated
+  (`nik_hash_active`, `family_head_key`, `email_active`, `phone_active`,
+  `slug_active`). Jalur PostgreSQL memakai partial unique index, dan hanya
+  itu yang diuji. Satu NIK dan satu kepala keluarga per KK adalah aturan
+  paling keras dalam sistem ini; di MySQL penjaganya kini kode yang tidak
+  pernah dijalankan.
+- `Sql::orderByValues()` cabang `FIELD()`, `jsonDefault()` tanpa cast,
+  `ON DUPLICATE KEY UPDATE` pada baris mutex audit, `CONVERT_TZ`/
+  `DATE_FORMAT` di `LetterRequestRepository`, dan `is_anonymous = 0`.
+- Anggapan `EncryptedPii` bahwa `varbinary` menerima string apa adanya.
+
+**Menjalankan ulang jalur MySQL berarti mengembalikan layanan `mysql:8.0` ke
+`.github/workflows/ci.yml` beserta `pdo_mysql`, lalu menjalankan satu matriks
+dua mesin.** Selama itu tidak dilakukan, pernyataan "berjalan di dua mesin"
+pada keputusan nomor 1 di atas berlaku untuk kode, bukan untuk bukti.
+
+> Nomor 1 (mesin produksi) dan nomor 3 (apakah dukungan dua mesin
+> dipertahankan) **masih terbuka**. Keduanya menentukan apakah cabang MySQL
+> sebaiknya dibuang — kode bercabang mesin yang tidak pernah dijalankan lebih
+> berbahaya daripada tidak ada — dan apakah docs/23 perlu diukur ulang di
+> MySQL atau di PostgreSQL (docs/23 §9).
