@@ -160,8 +160,19 @@ test('E2E-01 — pendaftaran warga sampai verifikasi QR surat terbit', async ({ 
     await warga.goto('/warga/pengajuan')
     await warga.getByRole('link', { name: /Surat Keterangan Tidak Mampu|SKTM/i }).first().click()
 
-    const unduhan = warga.waitForEvent('download')
-    await warga.getByRole('link', { name: /unduh|pdf/i }).first().click()
+    /*
+     * Diperiksa lebih dahulu bahwa berkasnya memang sudah ada. Tanpa ini,
+     * perenderan yang gagal membuat uji menunggu peristiwa unduhan yang tidak
+     * akan pernah datang, lalu mati karena batas waktu dua menit dengan pesan
+     * "waiting for event download" — yang tidak menyebut sebabnya sama sekali.
+     * Pernah terjadi di CI: surat terbit, nomornya keluar, PDF-nya tidak ada.
+     */
+    const tautanUnduh = warga.getByRole('link', { name: /unduh|pdf/i }).first()
+    await expect(tautanUnduh, 'PDF surat harus sudah terbentuk').toBeVisible()
+    await expect(warga.getByText(/sedang disiapkan|gagal dibuat/i)).toHaveCount(0)
+
+    const unduhan = warga.waitForEvent('download', { timeout: 30_000 })
+    await tautanUnduh.click()
     const berkas = await unduhan
 
     /*

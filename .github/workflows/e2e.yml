@@ -41,6 +41,25 @@ jobs:
           --health-cmd="pg_isready -U postgres"
           --health-interval=10s --health-timeout=5s --health-retries=5
 
+      gotenberg:
+        # PERENDER PDF YANG SAMA DENGAN PRODUKSI (ADR-003, docker-compose.prod.yml).
+        #
+        # Semula di sini dipakai Chromium milik Playwright lewat PDF_DRIVER=chrome,
+        # dan perenderannya gagal diam-diam: surat terbit, nomornya keluar, tetapi
+        # berkas PDF-nya tidak pernah ada — Chromium menolak berjalan tanpa
+        # sandbox di runner. Menambahkan --no-sandbox pada kode aplikasi demi CI
+        # berarti melonggarkan pengaman peramban di jalur yang juga dipakai desa
+        # yang memasang SID di satu server tanpa kontainer. Menjalankan Gotenberg
+        # sebagai layanan justru MENGUJI jalur produksinya, dan tidak menyentuh
+        # kode aplikasi sama sekali.
+        #
+        # Tanpa --health-cmd: citra Gotenberg tidak memuat curl maupun wget,
+        # sehingga pemeriksaan kesehatan dari DALAM kontainer selalu gagal dan
+        # job berhenti sebelum satu langkah pun jalan. Kesiapannya ditunggu dari
+        # runner (yang punya curl) pada langkah terpisah di bawah.
+        image: gotenberg/gotenberg:8
+        ports: ['3000:3000']
+
     env:
       APP_ENV: local
       APP_URL: http://127.0.0.1:8001
@@ -94,15 +113,29 @@ jobs:
           php artisan key:generate
           php artisan sid:generate-pii-keys --no-ansi | grep -E '^PII_' >> .env
 
-      - name: Tunjuk Chromium sebagai perender PDF
-        # E2E-01 mengunduh PDF surat SUNGGUHAN, jadi perendernya harus ada.
-        # Produksi memakai Gotenberg (kontainer terpisah, ADR-003); di sini
-        # Chromium milik Playwright dipakai langsung — hasil tata letaknya sama
-        # karena ukuran kertas ditentukan CSS `@page` pada template, bukan oleh
-        # opsi driver (KEP-013 §4).
+      - name: Tunjuk Gotenberg sebagai perender PDF
+        # E2E-01 mengunduh PDF surat SUNGGUHAN, jadi perendernya harus ada dan
+        # berkasnya harus benar-benar terbentuk. Di sini dipakai driver yang
+        # sama dengan produksi; mesin pengembang tetap memakai
+        # PDF_DRIVER=chrome karena tidak semua punya runtime kontainer
+        # (KEP-013 §3). Keduanya wajib menghasilkan tata letak yang sama —
+        # ukuran kertas ditentukan CSS `@page` pada template, bukan opsi driver
+        # (KEP-013 §4).
         run: |
-          echo "PDF_DRIVER=chrome" >> .env
-          echo "CHROME_BINARY=$(node -e "console.log(require('playwright').chromium.executablePath())")" >> .env
+          echo "PDF_DRIVER=gotenberg" >> .env
+          echo "GOTENBERG_URL=http://127.0.0.1:3000" >> .env
+
+      - name: Tunggu Gotenberg siap
+        run: |
+          for i in $(seq 1 30); do
+            if curl -fsS http://127.0.0.1:3000/health > /dev/null; then
+              echo "Gotenberg siap."
+              exit 0
+            fi
+            sleep 2
+          done
+          echo "Gotenberg tidak kunjung siap dalam 60 detik." >&2
+          exit 1
 
       - name: Jalankan alur kritis
         run: npx playwright test
