@@ -47,7 +47,19 @@ final class LoginThrottle
     public function availableIn(string $identifier, string $ip): int
     {
         $key = $this->key($identifier, $ip);
-        $attempts = RateLimiter::attempts($key);
+
+        /*
+         * CAST KE INT BUKAN KERAPIAN.
+         *
+         * RateLimiter::attempts() mengembalikan apa adanya dari penyimpanan
+         * cache. Penyimpanan `array` — yang dipakai seluruh pengujian — memberi
+         * int, tetapi `redis` memberi STRING, dan delaySeconds(int) langsung
+         * melempar TypeError. Akibatnya di penyebaran ber-Redis: satu percobaan
+         * gagal saja membuat SETIAP percobaan masuk berikutnya untuk identifier
+         * itu menjadi galat 500 selama 15 menit penuh — pagar login berubah
+         * menjadi penguncian total, dan tak satu pun uji menangkapnya.
+         */
+        $attempts = (int) RateLimiter::attempts($key);
         $delay = $this->delaySeconds($attempts);
 
         if ($delay === 0) {
@@ -64,7 +76,7 @@ final class LoginThrottle
         $key = $this->key($identifier, $ip);
 
         RateLimiter::hit($key, 900); // jendela 15 menit
-        $attempts = RateLimiter::attempts($key);
+        $attempts = (int) RateLimiter::attempts($key);
 
         if (($delay = $this->delaySeconds($attempts)) > 0) {
             RateLimiter::hit($key.':delay', $delay);

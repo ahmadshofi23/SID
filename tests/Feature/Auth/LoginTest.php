@@ -65,6 +65,25 @@ final class LoginTest extends TestCase
     }
 
     #[Test]
+    #[TestDox('Warga mendarat di portal warga, bukan di dashboard desa')]
+    public function warga_mendarat_di_portalnya(): void
+    {
+        /*
+         * Dasbor desa menyusun pekerjaan SELURUH desa; lingkup data warga
+         * dibatasi keluarganya sendiri. Mengantarnya ke sana berarti halaman
+         * nyaris kosong dengan menu yang menjanjikan layar terlarang.
+         */
+        $warga = $this->userWithRole(Role::WARGA);
+
+        $this->post('/masuk', [
+            'identifier' => $warga->email,
+            'password' => self::PASSWORD,
+        ])->assertRedirect(route('warga.beranda'));
+
+        $this->assertAuthenticatedAs($warga);
+    }
+
+    #[Test]
     #[TestDox('ANTI-ENUMERASI: akun tidak ada & kata sandi salah memberi pesan IDENTIK')]
     public function pesan_galat_identik_untuk_mencegah_enumerasi(): void
     {

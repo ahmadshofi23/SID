@@ -166,6 +166,16 @@ const groups = computed<NavGroup[]>(() => [
             { label: 'Perangkat Desa', route: '/pengaturan/perangkat',
               pattern: '/pengaturan/perangkat', icon: BookUser,
               show: can('perangkat.kelola') },
+            /*
+             * Pengguna & peran menyusul keduanya: akun petugas baru masuk
+             * akal setelah ada perangkat desa yang hendak diberi akun, dan
+             * sebelum layar ini satu-satunya cara membuatnya adalah
+             * `php artisan sid:create-admin` — satu peran saja, dan hanya
+             * bagi yang memegang akses shell server (FR-ADM-01).
+             */
+            { label: 'Pengguna', route: '/pengaturan/pengguna',
+              pattern: '/pengaturan/pengguna', icon: UsersRound,
+              show: can('pengguna.kelola') },
             { label: 'Verifikasi Warga', route: '/pengaturan/verifikasi-warga',
               pattern: '/pengaturan/verifikasi-warga', icon: UserCheck,
               show: can('pengguna.verifikasi') },

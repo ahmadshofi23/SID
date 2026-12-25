@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\OfficialController;
+use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VillageProfileController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
@@ -669,6 +670,48 @@ Route::middleware('auth')->group(function (): void {
     Route::get('pengaturan/profil-desa/stempel', [VillageProfileController::class, 'stamp'])
         ->middleware('izin:pengaturan.lihat')->name('profil-desa.stempel');
 
+    /* ------------------ Kelola pengguna & peran (Sprint 8) --------------
+     | FR-ADM-01, FR-ADM-02, FR-ADM-03.
+     |
+     | Sebelum layar ini ada, akun hanya dapat dibuat lewat
+     | `php artisan sid:create-admin` — satu peran saja, dan hanya oleh orang
+     | yang memegang akses shell server. Desa yang hendak menambah satu
+     | operator harus memanggil pengembang.
+     |
+     | SATU izin untuk seluruh rute di sini, `pengguna.kelola`, yang pada
+     | matriks RBAC hanya dipegang Admin Desa. Tidak ada pemisahan
+     | lihat/ubah seperti pada identitas desa, dan itu disengaja: daftar
+     | pengguna beserta perannya adalah peta lengkap siapa boleh apa di
+     | desa ini — membacanya saja sudah pekerjaan Admin Desa.
+     |
+     | Tidak ada rute hapus. FR-ADM-03 menuliskannya sebagai "penonaktifan
+     | pengguna (tanpa menghapus)"; `audit_logs.actor_id` dan
+     | `letter_request_logs.actor_id` menunjuk ke akun ini.
+     */
+    Route::prefix('pengaturan/pengguna')
+        ->middleware('izin:pengguna.kelola')
+        ->group(function (): void {
+            Route::get('/', [UserController::class, 'index'])
+                ->name('pengguna.index');
+            // `tambah` didaftarkan SEBELUM `{id}/ubah` agar ia tidak pernah
+            // ditafsirkan sebagai id pengguna.
+            Route::get('tambah', [UserController::class, 'create'])
+                ->name('pengguna.create');
+            Route::post('/', [UserController::class, 'store'])
+                ->name('pengguna.store');
+            Route::get('{id}/ubah', [UserController::class, 'edit'])
+                ->name('pengguna.edit');
+            Route::put('{id}', [UserController::class, 'update'])
+                ->name('pengguna.update');
+            Route::post('{id}/aktifkan', [UserController::class, 'activate'])
+                ->name('pengguna.aktifkan');
+            Route::post('{id}/nonaktifkan', [UserController::class, 'deactivate'])
+                ->name('pengguna.nonaktifkan');
+            Route::post('{id}/buka-kunci', [UserController::class, 'unlock'])
+                ->name('pengguna.buka-kunci');
+            Route::post('{id}/reset-dua-faktor', [UserController::class, 'resetTwoFactor'])
+                ->name('pengguna.reset-dua-faktor');
+        });
 
     /*
      * Log Aktivitas — FR-ADM-05.
