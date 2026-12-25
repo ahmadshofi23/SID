@@ -88,9 +88,13 @@ final class LetterNumberService
          * Diuji oleh TC-SRT-08 varian (b) — lihat docs/09-testing-qa.md §5.
          */
         DB::statement(
-            'INSERT INTO letter_counters (letter_type_id, year, last_number)
-             VALUES (?, ?, 0)
-             ON DUPLICATE KEY UPDATE letter_type_id = letter_type_id',
+            DB::getDriverName() === 'pgsql'
+                ? 'INSERT INTO letter_counters (letter_type_id, year, last_number)
+                   VALUES (?, ?, 0)
+                   ON CONFLICT (letter_type_id, year) DO NOTHING'
+                : 'INSERT INTO letter_counters (letter_type_id, year, last_number)
+                   VALUES (?, ?, 0)
+                   ON DUPLICATE KEY UPDATE letter_type_id = letter_type_id',
             [$counterKey, $year],
         );
 
@@ -122,23 +126,7 @@ final class LetterNumberService
      */
     public function format(LetterType $type, int $sequence, Carbon $issuedAt): string
     {
-        $village = VillageProfile::current();
-        $local = VillageTime::local($issuedAt);
-        $month = (int) $local->format('n');
-
-        $replacements = [
-            '{urut}' => (string) $sequence,
-            '{urut:2}' => str_pad((string) $sequence, 2, '0', STR_PAD_LEFT),
-            '{urut:3}' => str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
-            '{urut:4}' => str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
-            '{kode}' => $type->code,
-            '{klasifikasi}' => (string) ($type->classification_code ?? ''),
-            '{kode_desa}' => (string) ($village->code ?? ''),
-            '{bulan}' => str_pad((string) $month, 2, '0', STR_PAD_LEFT),
-            '{bulan_romawi}' => self::ROMAN_MONTHS[$month],
-            '{tahun}' => $local->format('Y'),
-            '{tahun2}' => $local->format('y'),
-        ];
+        $replacements = $this->replacements($type, $sequence, VillageTime::local($issuedAt));
 
         $pattern = $type->number_pattern !== ''
             ? $type->number_pattern
@@ -150,6 +138,67 @@ final class LetterNumberService
         // Membersihkan sisa pemisah ganda bila sebuah token bernilai kosong,
         // mis. {klasifikasi} yang belum diisi desa.
         return trim(preg_replace('#/{2,}#', '/', $number) ?? $number, '/');
+    }
+
+    /**
+     * Peta token → nilai. SATU-SATUNYA tempat token didaftarkan.
+     *
+     * Dipisah dari format() agar daftar token di layar pengaturan dan
+     * penolakan token asing dibangkitkan dari peta yang BENAR-BENAR
+     * disubstitusi. Sebelumnya daftar itu hanya ada di dokumen dan di templat
+     * layar: token yang ditambahkan di sini tidak pernah muncul di layar,
+     * dan token yang dihapus dari sini tetap ditawarkan kepada desa lalu
+     * tercetak apa adanya pada surat resmi.
+     *
+     * @return array<string, string>
+     */
+    private function replacements(LetterType $type, int $sequence, Carbon $local): array
+    {
+        $village = VillageProfile::current();
+        $month = (int) $local->format('n');
+
+        return [
+            '{urut}' => (string) $sequence,
+            '{urut:2}' => str_pad((string) $sequence, 2, '0', STR_PAD_LEFT),
+            '{urut:3}' => str_pad((string) $sequence, 3, '0', STR_PAD_LEFT),
+            '{urut:4}' => str_pad((string) $sequence, 4, '0', STR_PAD_LEFT),
+            '{kode}' => (string) $type->code,
+            '{klasifikasi}' => (string) ($type->classification_code ?? ''),
+            '{kode_desa}' => (string) ($village->code ?? ''),
+            '{bulan}' => str_pad((string) $month, 2, '0', STR_PAD_LEFT),
+            '{bulan_romawi}' => self::ROMAN_MONTHS[$month],
+            '{tahun}' => $local->format('Y'),
+            '{tahun2}' => $local->format('y'),
+        ];
+    }
+
+    /**
+     * Seluruh token yang dikenal formatter.
+     *
+     * @return list<string>
+     */
+    public function tokens(): array
+    {
+        return array_keys($this->replacements(new LetterType, 1, VillageTime::local(now())));
+    }
+
+    /**
+     * Token di dalam pola yang TIDAK dikenal formatter.
+     *
+     * format() sengaja membiarkan token asing apa adanya agar kesalahannya
+     * terlihat di pratinjau. Itu cukup saat seseorang memang sedang menatap
+     * pratinjau; ia tidak cukup sebagai satu-satunya penjaga, karena yang
+     * lolos akan tercetak pada setiap surat resmi desa selama bertahun-tahun
+     * — "{tahnu}" di tengah nomor surat, dan tidak ada yang menyadarinya
+     * sampai pemeriksa kecamatan bertanya.
+     *
+     * @return list<string>
+     */
+    public function unknownTokens(string $pattern): array
+    {
+        preg_match_all('/\{[^}]*\}/', $pattern, $matches);
+
+        return array_values(array_unique(array_diff($matches[0], $this->tokens())));
     }
 
     /**

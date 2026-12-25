@@ -176,6 +176,16 @@ const groups = computed<NavGroup[]>(() => [
             { label: 'Pengguna', route: '/pengaturan/pengguna',
               pattern: '/pengaturan/pengguna', icon: UsersRound,
               show: can('pengguna.kelola') },
+            /*
+             * Penomoran & SLA memakai `pengaturan.lihat`, bukan
+             * `pengaturan.ubah`: Kepala Desa dan Pengawas berhak MEMBACA
+             * aturan yang berlaku — pola nomor pada surat yang mereka
+             * tandatangani, dan tenggat yang dijanjikan kepada warga.
+             * Layarnya tampil terkunci bagi mereka.
+             */
+            { label: 'Penomoran & SLA', route: '/pengaturan/penomoran',
+              pattern: '/pengaturan/penomoran', icon: Hash,
+              show: can('pengaturan.lihat') },
             { label: 'Verifikasi Warga', route: '/pengaturan/verifikasi-warga',
               pattern: '/pengaturan/verifikasi-warga', icon: UserCheck,
               show: can('pengguna.verifikasi') },

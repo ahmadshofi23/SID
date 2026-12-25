@@ -53,7 +53,14 @@ final class LetterTypeSeeder extends Seeder
         ['step' => 3, 'action' => 'approve', 'role' => 'kepala_desa'],
     ];
 
-    /** Dokumen dasar yang diminta hampir semua surat. */
+    /**
+     * Dokumen dasar yang diminta hampir semua surat.
+     *
+     * Kunci `active` tidak ditulis di sini: LetterType merapikan daftar
+     * syarat saat disimpan dan mengisinya true. Menuliskannya di 22 jenis
+     * surat hanya menambah satu hal lagi yang dapat tertinggal saat bentuk
+     * datanya berubah lain kali.
+     */
     private const SYARAT_DASAR = [
         ['label' => 'Fotokopi Kartu Keluarga', 'type' => 'file', 'required' => true],
         ['label' => 'Fotokopi KTP pemohon', 'type' => 'file', 'required' => true],
@@ -83,7 +90,21 @@ final class LetterTypeSeeder extends Seeder
                 [
                     ...$type,
                     'classification_code' => null,
-                    'number_pattern' => '{urut}/{kode}/{kode_desa}/{bulan_romawi}/{tahun}',
+                    /*
+                     * KOSONG, bukan pola bawaan yang disalin ke dua puluh dua
+                     * baris.
+                     *
+                     * Kosong berarti "ikut pola desa", dan pola itu dibaca
+                     * LetterNumberService::format() dari
+                     * Setting::get('letter.number_pattern') — satu tempat yang
+                     * diubah desa di Pengaturan › Penomoran (docs/13 §3).
+                     *
+                     * Menyalin polanya ke setiap jenis surat membuat setelan
+                     * desa tidak pernah terbaca: Admin Desa mengubahnya,
+                     * menekan Simpan, menerbitkan SKTM, lalu menemukan
+                     * nomornya tidak berubah sama sekali.
+                     */
+                    'number_pattern' => '',
                     'fee' => 0,
                     'sort_order' => $order + 1,
                     'deleted_at' => null,

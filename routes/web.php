@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\OfficialController;
+use App\Http\Controllers\Admin\SettingsController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\VillageProfileController;
 use App\Http\Controllers\Auth\LoginController;
@@ -669,6 +670,24 @@ Route::middleware('auth')->group(function (): void {
     // Pratinjau stempel: gambar privat, setiap penampilannya tercatat.
     Route::get('pengaturan/profil-desa/stempel', [VillageProfileController::class, 'stamp'])
         ->middleware('izin:pengaturan.lihat')->name('profil-desa.stempel');
+
+    /* --------------- Penomoran surat & SLA pengaduan (Sprint 8) ---------
+     | FR-ADM-06, NFR-MNT-05. Keempat nilainya sebelumnya hanya dapat diubah
+     | dengan menyunting tabel `settings` langsung di basis data — padahal
+     | pola nomor surat adalah keputusan yang docs/11 §8 sebut paling mudah
+     | terlewat dan paling mahal diperbaiki.
+     |
+     | Pemisahan izinnya sama dengan identitas desa: `pengaturan.lihat`
+     | untuk membaca, `pengaturan.ubah` untuk menyimpan. Pratinjau memakai
+     | izin BACA — ia tidak mengubah apa pun, dan Kepala Desa yang sedang
+     | memeriksa pola perlu dapat melihat hasilnya.
+     */
+    Route::get('pengaturan/penomoran', [SettingsController::class, 'edit'])
+        ->middleware('izin:pengaturan.lihat')->name('penomoran.edit');
+    Route::post('pengaturan/penomoran/pratinjau', [SettingsController::class, 'preview'])
+        ->middleware('izin:pengaturan.lihat')->name('penomoran.pratinjau');
+    Route::post('pengaturan/penomoran', [SettingsController::class, 'update'])
+        ->middleware('izin:pengaturan.ubah')->name('penomoran.update');
 
     /* ------------------ Kelola pengguna & peran (Sprint 8) --------------
      | FR-ADM-01, FR-ADM-02, FR-ADM-03.
