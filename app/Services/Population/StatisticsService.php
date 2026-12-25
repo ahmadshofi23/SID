@@ -34,9 +34,9 @@ final class StatisticsService
     /**
      * Hitung ulang seluruh tabel ringkasan.
      *
-     * Dijalankan terjadwal tiap jam, dan LANGSUNG setelah impor massal atau
-     * mutasi — agar angka tidak membingungkan petugas yang baru saja
-     * memasukkan data (docs/05 §4).
+     * Dijalankan terjadwal tiap jam, dan LANGSUNG setelah impor massal,
+     * mutasi, serta setiap simpan/hapus penduduk lewat formulir — agar angka
+     * tidak membingungkan petugas yang baru saja memasukkan data (docs/05 §4).
      */
     public function refresh(): int
     {

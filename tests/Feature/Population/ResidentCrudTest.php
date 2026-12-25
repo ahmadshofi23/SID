@@ -9,6 +9,7 @@ use App\Models\Family;
 use App\Models\Region;
 use App\Models\Resident;
 use App\Models\Role;
+use App\Services\Population\StatisticsService;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
 use Illuminate\Support\Facades\DB;
 use PHPUnit\Framework\Attributes\Test;
@@ -78,6 +79,29 @@ final class ResidentCrudTest extends TestCase
             'NIK tersimpan sebagai teks terang — enkripsi tidak bekerja.');
 
         $this->assertDatabaseHas('residents', ['nik_masked' => '3201••••••••0001']);
+    }
+
+    #[Test]
+    #[TestDox('Menambah penduduk lewat formulir langsung terhitung di statistik dan portal')]
+    public function tambah_penduduk_langsung_menyegarkan_statistik(): void
+    {
+        /*
+         * Portal publik dan halaman Statistik membaca tabel ringkasan, bukan
+         * `residents`. Bila penyegaran hanya terjadi pada mutasi/impor, desa
+         * yang mengisi data pertamanya lewat formulir melihat kartu Penduduk
+         * kosong di portal — padahal datanya ada.
+         */
+        $statistics = app(StatisticsService::class);
+        $statistics->refresh();
+        $sebelum = $statistics->summary()['total'];
+
+        $this->actingAs($this->userWithRole(Role::OPERATOR))
+            ->post('/kependudukan/penduduk', $this->validPayload())
+            ->assertRedirect();
+
+        $this->assertSame($sebelum + 1, $statistics->summary()['total'],
+            'Penduduk baru dari formulir belum masuk tabel ringkasan statistik.');
+        $this->assertNotNull($statistics->computedAt());
     }
 
     #[Test]

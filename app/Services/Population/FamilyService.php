@@ -22,6 +22,7 @@ final class FamilyService
         private readonly FamilyRepository $families,
         private readonly ResidentRepository $residents,
         private readonly AuditLogger $audit,
+        private readonly StatisticsService $statistics,
     ) {}
 
     /** @param  array<string, mixed>  $data */
@@ -134,6 +135,10 @@ final class FamilyService
             $resident->address = $target->address;
             $resident->save();
         });
+
+        // Wilayah penduduk ikut berpindah, dan statistik dikelompokkan per
+        // wilayah — angka per dusun/RT berubah walau jumlah jiwa desa tetap.
+        $this->statistics->refresh();
     }
 
     public function delete(Family $family, string $reason): void

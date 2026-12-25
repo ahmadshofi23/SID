@@ -24,6 +24,7 @@ final class ResidentService
     public function __construct(
         private readonly ResidentRepository $residents,
         private readonly AuditLogger $audit,
+        private readonly StatisticsService $statistics,
     ) {}
 
     /**
@@ -36,7 +37,7 @@ final class ResidentService
         $this->guardNikUnique($nik, null);
         $this->guardSingleFamilyHead($data, null);
 
-        return DB::transaction(function () use ($data, $nik): Resident {
+        return $this->withStatisticsRefresh(fn (): Resident => DB::transaction(function () use ($data, $nik): Resident {
             $resident = new Resident;
             $resident->setNik($nik);
             $resident->fill($this->fillable($data));
@@ -48,7 +49,7 @@ final class ResidentService
             ]);
 
             return $resident;
-        });
+        }));
     }
 
     /**
@@ -67,7 +68,7 @@ final class ResidentService
 
         $this->guardSingleFamilyHead($data, $resident);
 
-        return DB::transaction(function () use ($resident, $data): Resident {
+        return $this->withStatisticsRefresh(fn (): Resident => DB::transaction(function () use ($resident, $data): Resident {
             // Ditangkap SEBELUM save(): sesudahnya Eloquent sudah menyinkronkan
             // atribut asli ke nilai baru.
             $before = $resident->getOriginal();
@@ -81,7 +82,7 @@ final class ResidentService
             $this->audit->logModelChange('resident.updated', $resident, $before);
 
             return $resident;
-        });
+        }));
     }
 
     /**
@@ -99,14 +100,14 @@ final class ResidentService
             ]);
         }
 
-        DB::transaction(function () use ($resident, $reason): void {
+        $this->withStatisticsRefresh(fn () => DB::transaction(function () use ($resident, $reason): void {
             $this->audit->log('resident.deleted', $resident, context: [
                 'nama' => $resident->full_name,
                 'alasan' => $reason,
             ]);
 
             $resident->delete();
-        });
+        }));
     }
 
     public function restore(Resident $resident): void
@@ -126,12 +127,33 @@ final class ResidentService
             ]);
         }
 
-        DB::transaction(function () use ($resident): void {
+        $this->withStatisticsRefresh(fn () => DB::transaction(function () use ($resident): void {
             $resident->restore();
             $this->audit->log('resident.restored', $resident, context: [
                 'nama' => $resident->full_name,
             ]);
-        });
+
+    /**
+     * Segarkan tabel ringkasan SETELAH transaksi selesai.
+     *
+     * Portal publik dan halaman Statistik membaca `population_stats`, bukan
+     * `residents`. Tanpa ini, penduduk yang baru ditambahkan lewat formulir
+     * tidak muncul di angka mana pun sampai mutasi atau impor berikutnya —
+     * jadwal tiap jam hanya jaring pengaman, dan di pemasangan kecil tanpa
+     * penjadwal ia tidak pernah berjalan. Pola yang sama dipakai MutationService.
+     *
+     * @template T
+     *
+     * @param  callable(): T  $action
+     * @return T
+     */
+    private function withStatisticsRefresh(callable $action): mixed
+    {
+        $result = $action();
+
+        $this->statistics->refresh();
+
+        return $result;
     }
 
     /**

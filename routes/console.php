@@ -21,9 +21,9 @@ use Illuminate\Support\Facades\Schedule;
 /*
  * Statistik disegarkan tiap jam (docs/05-model-data.md §4).
  *
- * Penyegaran langsung juga dipicu setelah impor massal dan setiap mutasi —
- * jadwal ini hanya jaring pengaman untuk perubahan yang lolos, misalnya
- * perbaikan data lewat SQL. withoutOverlapping() mencegah dua penyegaran
+ * Penyegaran langsung juga dipicu setelah impor massal, setiap mutasi, dan
+ * setiap simpan/hapus penduduk lewat formulir — jadwal ini hanya jaring
+ * pengaman untuk perubahan yang lolos, misalnya perbaikan data lewat SQL. withoutOverlapping() mencegah dua penyegaran
  * berjalan bersamaan dan saling menghapus baris.
  */
 Schedule::call(fn (StatisticsService $statistics) => $statistics->refresh())
