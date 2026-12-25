@@ -94,6 +94,10 @@ dikutip kembali setahun kemudian sebagai janji.
 | Perangkat | Apple M1, 8 inti, 16 GB | VPS 2–4 vCPU |
 | PHP | 8.5.6, server bawaan PHP, 32 pekerja (lihat §6.1) | 8.4+, php-fpm di belakang Nginx |
 | MySQL | 8.4.11, buffer pool 4 GB | 8.0+, buffer pool lebih kecil |
+
+> **Mesin basis datanya sendiri sudah berubah sejak pengukuran ini** — uji kini
+> berjalan di PostgreSQL (KEP-022). Apa yang masih berlaku dan apa yang harus
+> diukur ulang: §9.
 | Jaringan | localhost | internet, TLS |
 | Cache | `array` (lihat di bawah) | Redis |
 
@@ -783,3 +787,41 @@ sebenarnya (php-fpm + Nginx + Redis, docs/10 §3), karena §3 di atas
 menjelaskan mengapa angka di dokumen ini tidak dapat dipindahkan begitu saja.
 Yang dapat dipindahkan adalah **temuannya**: kueri yang buruk tetap buruk di
 perangkat apa pun.
+
+---
+
+## 9. Konsekuensi KEP-022 — angka di dokumen ini diukur di MySQL
+
+**Ditambahkan 2026-12-25, setelah pengukuran.**
+
+Seluruh angka di dokumen ini diukur di **MySQL 8.4.11** (§3). Sejak commit
+`b05a43d` kode berjalan di dua mesin, `.env` pengembangan memakai
+`DB_CONNECTION=pgsql`, dan `phpunit.xml` menjalankan seluruh uji di
+PostgreSQL. Keputusannya dicatat di **KEP-022**, yang statusnya masih usulan.
+
+**Yang tetap berlaku.** Temuan-temuannya, dan itu bagian terbesar dokumen ini.
+Kueri yang buruk tetap buruk di mesin apa pun: indeks penutup halaman Laporan
+(§7 butir 3, KEP-019), `COUNT(*)` paginator audit log (§7 butir 4, KEP-021),
+dan `lazy()` yang tumbuh kuadratik karena OFFSET (§7 butir 5) adalah cacat
+bentuk kueri, bukan cacat mesin. Begitu pula kesimpulan §6 bahwa yang menjadi
+sumbat adalah server ujinya, bukan aplikasinya.
+
+**Yang TIDAK dapat dipindahkan, dan harus diukur ulang:**
+
+| Angka | Mengapa tidak dapat dipindahkan |
+|---|---|
+| p95 baca & tulis, galat, hasil uji tekanan | Perencana kueri, *buffer pool* vs *shared buffers*, dan model proses berbeda sama sekali |
+| `LIKE '%…%'` pada nama ≤ 200 ms (§5) | Postgres tidak dapat memakai indeks B-tree untuk pola berawalan `%`; MySQL juga tidak, tetapi biaya pemindaiannya berbeda. Kriteria NFR-PERF ini **wajib** diukur ulang — ia yang paling mungkin berubah |
+| Biaya `COUNT(*)` ± 95 ms atas 1,5 juta baris audit (§7 butir 4) | MVCC Postgres membuat `COUNT(*)` lebih mahal, bukan lebih murah |
+| Perilaku *deadlock* penulisan audit (§7 butir 1) | Kode galat 40P01, bukan 1213/40001, dan `FOR UPDATE` tidak memakai *next-key lock*. Yang dijaga uji adalah hasilnya — rantai tidak bercabang — dan itu tetap dijaga |
+
+**Akibat untuk gerbang UAT.** docs/21 §7 butir 1 menuntut uji beban ditutup
+sebelum UAT. Butir itu **belum tertutup dua kali**: pengukuran §6 tidak sahih
+karena server ujinya jenuh, dan kini mesin basis datanya pun bukan lagi yang
+dipakai menjalankan uji. Keduanya harus dijawab satu kali jalan — di
+lingkungan staging yang sebenarnya (§8), pada mesin yang akan dipakai
+produksi, setelah KEP-022 diputuskan.
+
+> Jangan mengukur ulang sebelum pertanyaan KEP-022 nomor 1 dijawab. Mengukur
+> mesin yang kemudian tidak dipakai adalah pekerjaan yang terbuang dua kali:
+> sekali saat diukur, sekali lagi saat angkanya dikutip sebagai janji.

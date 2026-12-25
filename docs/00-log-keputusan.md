@@ -39,6 +39,7 @@ murah dan lebih aman** daripada retrofit multi-tenancy.
 
 ## KEP-002 — Basis data: **MySQL 8.0**
 **Tanggal:** 2026-10-04 · **Status:** Disetujui · **Pemutus:** Pemilik proyek
+**Dilengkapi:** KEP-022 — kode kini berjalan di dua mesin, dan uji berjalan di PostgreSQL
 
 **Keputusan:** MySQL 8.0 (InnoDB, `utf8mb4_0900_ai_ci`), menggantikan rekomendasi
 awal PostgreSQL.
@@ -1226,3 +1227,101 @@ alasan ini, dan ditandai "(akun dihapus)" di layar.
 5. **Tidak ada lingkup wilayah.** Audit yang disaring menurut wilayah
    pembacanya tidak bernilai sebagai bukti, sehingga `audit_logs` tetap di
    luar lapis repository KEP-002 — lihat keterangan `AuditLogReader`.
+
+---
+
+## KEP-022 — Kode berjalan di **dua mesin basis data**, dan PostgreSQL dipakai di pengembangan
+**Tanggal:** 2026-12-25 · **Status:** **Usulan — menunggu Pemilik proyek** · **Kategori:** basis data, portabilitas, risiko rilis
+**Melengkapi:** KEP-002, yang memilih MySQL 8 justru **di atas** PostgreSQL
+
+**Entri ini ditulis SETELAH kodenya ada, dan itu bagian dari keputusannya.**
+Commit `b05a43d` sudah membuat seluruh kode berjalan di PostgreSQL, `.env`
+pengembangan sudah memakai `DB_CONNECTION=pgsql`, dan `phpunit.xml` sudah
+menjalankan **seluruh 644 uji di PostgreSQL** — sementara KEP-002, docs/10,
+`.env.example`, dan CI masih menyebut MySQL 8. Tanpa entri ini, dua pernyataan
+yang saling bertentangan berdiri tanpa catatan, dan yang membacanya setahun
+lagi tidak punya cara mengetahui mana yang disengaja.
+
+### Keputusan yang diusulkan
+
+1. **Kode wajib berjalan di MySQL 8 dan PostgreSQL.** Bukan "boleh", tetapi
+   wajib: begitu satu jalur tidak dijalani uji, ia rusak tanpa ada yang tahu.
+   Yang dipakai hari ini adalah **PostgreSQL 18.6** (ServBay, mesin pengembang).
+   **Versi minimum yang didukung belum ditetapkan** — fitur yang dipakai
+   (partial unique index, `ON CONFLICT`, cast `::json`) sudah lama ada, tetapi
+   belum ada satu pun jalan uji di versi selain 18.6, jadi angka minimum apa
+   pun yang ditulis sekarang akan menjadi janji yang tidak diuji.
+2. **MySQL 8 tetap mesin produksi** sampai pengukuran docs/23 diulang di
+   PostgreSQL (docs/23 §9). KEP-002 belum dicabut.
+3. **PostgreSQL boleh dipakai di pengembangan**, karena di sanalah perbedaan
+   yang tersisa paling murah ditemukan.
+
+### Mengapa dua, bukan satu
+
+Keberatan utama docs/04 terhadap MySQL dulu adalah tidak adanya Row-Level
+Security, dan KEP-001 menghapus kebutuhan itu. Yang tidak dihapus KEP-001
+adalah R-15: **tanpa RLS, bug otorisasi tidak tertangkap apa pun di basis
+data.** Dua mesin tidak memperbaiki itu — tetapi menjalankan uji otorisasi di
+mesin yang semantik NULL, boolean, dan kolom generated-nya berbeda **menemukan
+kelas cacat yang tidak terlihat di satu mesin saja.** Empat cacat di bawah
+ditemukan persis begitu, dan tiga di antaranya gagal tanpa gejala.
+
+### Setiap perbedaan, dan cara ia ditutup
+
+| Perbedaan | Bentuk kegagalannya | Penutupnya |
+|---|---|---|
+| `varbinary` vs `bytea` | PDO mengirim parameter string sebagai teks; byte bukan UTF-8 sah membuat Postgres **menolak seluruh INSERT** (SQLSTATE 22021) | `EncryptedPii` mengirim nilai sebagai stream → `PDO::PARAM_LOB` |
+| Stream `bytea` habis terbaca | Pembacaan **kedua** atas atribut yang sama memulangkan string kosong — yang di sini berarti "tidak ada NIK", bukan galat | `stream_get_contents($v, -1, 0)`, selalu dari awal; singgahan `User::readBinary()` untuk kolom 2FA |
+| Kolom `CHAR` berpenyangga spasi | Rantai hash audit **bercabang** hanya karena mesinnya berbeda (ADR-005, KEP-020) | `AuditLog::canonicalChar()` — buang spasi di ujung saja |
+| `FIELD()` tidak ada di Postgres | Kueri gagal terang-terangan | `Sql::orderByValues()` |
+| `is_anonymous = 0` | Postgres menyimpan boolean sejati dan menolak membandingkannya dengan angka | CHECK memakai `NOT is_anonymous` |
+| Kolom generated untuk RULE-01/02 | MySQL tidak punya *partial unique index*; Postgres punya, dan tidak butuh kolomnya | MySQL: kolom generated + unique. Postgres: partial unique index |
+| `ON DUPLICATE KEY UPDATE` | Sintaks tidak ada | `ON CONFLICT DO NOTHING` untuk baris mutex `audit_chain_lock` |
+| `CONVERT_TZ`/`DATE_FORMAT` | Fungsi tidak ada | Padanan Postgres di `LetterRequestRepository` |
+| *Default* kolom JSON | Literal ditolak tanpa cast | `jsonDefault()` menambah `::json` |
+
+### Konsekuensi yang diterima
+
+1. **RULE-01 dan RULE-02 kini ditegakkan DUA mekanisme yang berbeda** —
+   kolom generated di MySQL, partial unique index di PostgreSQL — dan hanya
+   satu di antaranya yang dijalani uji pada satu kali jalan. Keduanya menjaga
+   aturan bisnis paling penting dalam sistem ini (satu NIK, satu kepala
+   keluarga). Selama uji berjalan di satu mesin saja, separuh penjagaan itu
+   adalah kode yang tidak pernah dijalankan.
+2. **CI saat ini RUSAK, dan rusaknya tidak terlihat dari pekerjaan ini.**
+   `.github/workflows` menyediakan layanan `mysql:8.0` saja, memasang
+   `pdo_mysql` tanpa `pdo_pgsql`, dan menyalin `.env.example` yang memuat
+   `PG_HOST=/Applications/ServBay/tmp` — soket di mesin macOS pengembang.
+   Langkah migrasi berjalan di MySQL (dari `.env`), lalu `phpunit` memaksa
+   `DB_CONNECTION=pgsql` dan mencari PostgreSQL yang tidak ada di *runner*.
+   Tiga sebab sekaligus, dan satu pun belum diperbaiki.
+3. **docs/23 tidak lagi mengukur mesin yang dipakai menjalankan uji.** Lihat
+   docs/23 §9.
+4. **KEP-020 bersandar pada perilaku kunci MySQL.** Baris mutex
+   `audit_chain_lock` tetap bekerja di Postgres, tetapi kode galat *deadlock*
+   berbeda (40P01, bukan 1213/40001) dan `SELECT … FOR UPDATE` tidak memakai
+   *next-key lock*. Yang dijaga uji konkurensi adalah hasilnya — rantai tidak
+   bercabang — bukan mekanismenya, dan itu memang yang benar untuk dijaga.
+   Tetapi penjelasan docs/23 §7 butir 1 kini berlaku untuk satu mesin saja.
+5. **docs/05 §9 berjudul "Perbedaan dari PostgreSQL (Rujukan)"** — ditulis
+   ketika PostgreSQL adalah mesin yang ditinggalkan. Isinya masih benar;
+   judul dan nada rujukannya tidak.
+6. **Permukaan uji berlipat dua, selamanya.** Ini ongkos tetap, bukan ongkos
+   pemindahan: setiap kueri mentah baru harus diperiksa di dua mesin.
+   `Sql` dan `jsonDefault()` memusatkan sebagian, tidak seluruhnya.
+
+### Yang harus diputuskan Pemilik proyek
+
+1. **Apakah PostgreSQL menjadi mesin produksi, atau hanya mesin pengembangan?**
+   Bila produksi: docs/10 (pencadangan, `docker-compose.prod.yml` yang memang
+   belum ada), docs/23 (pengukuran ulang), dan KEP-002 harus ikut diubah.
+2. **Mesin mana yang menjadi gerbang rilis di CI** — atau keduanya. Menjalankan
+   keduanya menggandakan waktu CI; menjalankan satu membiarkan separuh
+   penjagaan RULE-01/02 tidak teruji.
+3. **Apakah dukungan dua mesin dipertahankan setelah pemindahan selesai.**
+   Bila tidak, cabang yang tidak dipakai sebaiknya dibuang — kode bercabang
+   mesin yang tidak pernah dijalankan lebih berbahaya daripada tidak ada.
+
+> Selama ketiganya belum dijawab, **CI tetap merah** dan status "Siap UAT"
+> (M5) tidak dapat dipertanggungjawabkan: gerbang rilis docs/09 §4.3
+> mensyaratkan `RouteSweepTest` lulus di CI, bukan di mesin pengembang.
