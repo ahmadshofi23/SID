@@ -18,7 +18,8 @@ import { defineConfig, devices } from '@playwright/test'
  * audit log terisi. Menjalankannya di `sid_desa` akan mencemari basis data
  * pengembangan dengan surat uji bernomor resmi — dan yang lebih buruk,
  * menghabiskan nomor surat tahun berjalan yang pada demo berikutnya tampak
- * seperti kesalahan sistem. globalSetup menyiapkan basisnya dari nol.
+ * seperti kesalahan sistem. Basisnya disiapkan dari nol oleh perintah
+ * server di bawah, lalu disemai ulang sebelum tiap alur.
  *
  * MENGAPA QUEUE_CONNECTION=sync DI SINI
  * -------------------------------------
@@ -95,13 +96,36 @@ export default defineConfig({
         { name: 'safari-ios', use: { ...devices['iPhone 14'] } },
     ],
 
-    globalSetup: './tests/E2E/global-setup.ts',
-
+    /*
+     * TIDAK ADA globalSetup, dan itu bukan kelalaian.
+     *
+     * Playwright menyalakan `webServer` LEBIH DAHULU, baru menjalankan
+     * globalSetup. Pada basis data yang masih kosong — persis keadaan di CI —
+     * halaman `/` menjawab galat 500 karena tabelnya belum ada, sehingga
+     * Playwright menunggu server "siap" selamanya dan globalSetup yang
+     * seharusnya membuat tabel itu tidak pernah dijalankan. Saling menunggu,
+     * dan pesan kegagalannya ("Timed out waiting from config.webServer") tidak
+     * menyebut sebabnya sama sekali.
+     *
+     * Karena itu penyiapan basis data menjadi bagian dari perintah server itu
+     * sendiri, di bawah: server baru menyapa setelah basisnya bertabel dan
+     * berisi. Penyemaian ULANG sebelum tiap alur tetap di semaiUlang()
+     * (tests/E2E/bantu.ts), dan itu yang membuat tiap alur dapat diulang.
+     */
     webServer: {
-        command: `${PHP} artisan serve --host=127.0.0.1 --port=${PORT}`,
+        /*
+         * `migrate:fresh` MENGHAPUS SELURUH TABEL pada basis data yang
+         * ditunjuk. Nama basisnya tetap tertulis sebagai nilai tetap di atas,
+         * bukan dibaca dari .env: satu salah ketik pada variabel lingkungan
+         * akan menghapus `sid_desa` milik pengembang, dan kerusakan itu tidak
+         * dapat dibatalkan.
+         */
+        command: `${PHP} artisan migrate:fresh --force --seed`
+            + ` && ${PHP} artisan serve --host=127.0.0.1 --port=${PORT}`,
         url: BASE_URL,
         reuseExistingServer: false,
-        timeout: 60_000,
+        // Cukup untuk migrasi + penyemaian desa contoh di runner CI yang lambat.
+        timeout: 180_000,
         stdout: 'pipe',
         stderr: 'pipe',
         env: {

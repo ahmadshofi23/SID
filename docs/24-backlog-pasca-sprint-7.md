@@ -637,6 +637,15 @@ ketergantungannya.
 >    bila ada keluhan "terlalu banyak permintaan" dari warga yang tidak merasa
 >    melakukan apa-apa.
 >
+> **Satu jebakan yang baru terlihat di CI, bukan di mesin sendiri.** Playwright
+> menyalakan server uji LEBIH DAHULU, baru menjalankan globalSetup. Di mesin
+> pengembang basis datanya sudah bertabel, jadi tidak terasa; di runner yang
+> basisnya kosong, `/` menjawab 500, Playwright menunggu server "siap"
+> selamanya, dan globalSetup yang seharusnya membuat tabel itu tidak pernah
+> jalan — saling menunggu, dengan pesan kegagalan yang tidak menyebut sebabnya
+> sama sekali. Penyiapan basis data karena itu menjadi bagian dari PERINTAH
+> server (`migrate:fresh --seed && artisan serve`), dan globalSetup dihapus.
+>
 > **Sepuluh skenario sisanya belum otomatis.** Urutan berikutnya yang masuk akal:
 > E2E-07 (pengaduan anonim — janji privasi RULE-09), E2E-11 (katalog 8 surat
 > bawaan), lalu E2E-05 dan E2E-13 yang sama-sama tentang data kematian keluar
