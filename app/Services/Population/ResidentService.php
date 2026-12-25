@@ -7,6 +7,7 @@ namespace App\Services\Population;
 use App\Models\Resident;
 use App\Models\ResidentMutation;
 use App\Models\User;
+use App\Repositories\DataCorrectionRepository;
 use App\Repositories\LetterRequestRepository;
 use App\Repositories\ResidentRepository;
 use App\Services\Audit\AuditLogger;
@@ -27,6 +28,7 @@ final class ResidentService
     public function __construct(
         private readonly ResidentRepository $residents,
         private readonly LetterRequestRepository $letterRequests,
+        private readonly DataCorrectionRepository $corrections,
         private readonly AuditLogger $audit,
         private readonly StatisticsService $statistics,
     ) {}

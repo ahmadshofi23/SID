@@ -38,6 +38,22 @@ final class PermissionSeeder extends Seeder
             'penduduk.impor' => 'Impor data penduduk massal',
             'penduduk.ekspor' => 'Ekspor data penduduk',
             'penduduk.usul_koreksi' => 'Mengusulkan koreksi data penduduk',
+            /*
+             * Izin TERSENDIRI, bukan `penduduk.ubah`.
+             *
+             * FR-PDK-16 menyebut Admin Desa sebagai pemutus antrean usulan,
+             * sementara `penduduk.ubah` juga dipegang Operator dan Kasi
+             * Pemerintahan. Memakai ulang izin itu berarti kursi pemeriksa
+             * jauh lebih lebar daripada yang dituliskan SRS — dan yang
+             * dijaga alur maker-checker (BR-07) justru siapa yang berhak
+             * MENIMBANG keterangan dari lapangan, bukan siapa yang mampu
+             * mengetik nilai barunya.
+             *
+             * Pemisahan yang sama dengan `penduduk.hapus_permanen`: bila
+             * `penduduk.ubah` kelak dilimpahkan ke peran lain, pelimpahan
+             * itu tidak ikut membawa kewenangan menyetujui.
+             */
+            'penduduk.koreksi_tinjau' => 'Memutuskan usulan koreksi data penduduk',
             'keluarga.lihat' => 'Melihat kartu keluarga',
             'keluarga.tambah' => 'Menambah kartu keluarga',
             'keluarga.ubah' => 'Mengubah kartu keluarga',

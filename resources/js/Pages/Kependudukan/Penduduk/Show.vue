@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
-import { ChevronRight, Pencil, History, Users, ArrowRightLeft } from '@lucide/vue'
+import { ChevronRight, Pencil, History, Users, ArrowRightLeft, FilePen } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppAlert from '@/Components/AppAlert.vue'
@@ -73,6 +73,22 @@ const keluarga = [
                 >
                     <ArrowRightLeft class="size-4" aria-hidden="true" />
                     Catat Mutasi
+                </AppButton>
+
+                <!--
+                  "Usulkan Koreksi" muncul bagi yang TIDAK dapat mengubah
+                  datanya sendiri — Kepala Dusun. Admin Desa memegang
+                  keduanya, dan baginya tombol ini tetap berguna hanya bila
+                  ia memang hendak meminta orang lain menimbangnya; karena
+                  itu ia tampil di belakang "Ubah Data", bukan di depannya.
+                -->
+                <AppButton
+                    v-if="can('penduduk.usul_koreksi')"
+                    :href="`/kependudukan/penduduk/${resident.id}/usul-koreksi`"
+                    variant="secondary"
+                >
+                    <FilePen class="size-4" aria-hidden="true" />
+                    Usulkan Koreksi
                 </AppButton>
 
                 <AppButton

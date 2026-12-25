@@ -57,6 +57,12 @@ return [
         'letter_requests',
         'letters',
         'complaints',
+        /*
+         * Usulan koreksi memuat nilai yang diusulkan untuk kolom `residents`
+         * — nama, tanggal lahir, alamat. Ia data pribadi yang sama, hanya
+         * belum diterapkan, sehingga pintunya pun harus sama.
+         */
+        'data_correction_requests',
     ],
 
     /*

@@ -2,6 +2,8 @@
 import { Head } from '@inertiajs/vue3'
 import WargaLayout from '@/Layouts/WargaLayout.vue'
 import AppAlert from '@/Components/AppAlert.vue'
+import AppButton from '@/Components/AppButton.vue'
+import { FilePen } from '@lucide/vue'
 
 interface Anggota {
     id: string
@@ -51,13 +53,20 @@ function tanggal(iso: string): string {
         </header>
 
         <!--
-          HANYA BACA. Koreksi data kependudukan berjalan lewat petugas, bukan
-          lewat warga langsung: satu perubahan di sini mengubah isi surat yang
-          terbit, statistik desa, dan laporan ke kecamatan.
+          HANYA BACA DI SINI — perubahannya berjalan lewat usulan yang
+          diperiksa petugas (FR-PDK-16), bukan lewat penyuntingan langsung:
+          satu perubahan pada layar ini mengubah isi surat yang terbit,
+          statistik desa, dan laporan ke kecamatan.
         -->
-        <AppAlert type="info" class="mb-5" title="Data ini hanya dapat dibaca">
-            Bila ada yang keliru, sampaikan ke kantor desa dengan membawa dokumen
-            pendukung. Petugas yang memperbaikinya, dan setiap perubahan tercatat.
+        <AppAlert type="info" class="mb-5" title="Ada data yang keliru?">
+            <p>
+                Data di layar ini hanya dapat dibaca. Bila ada yang salah, ajukan
+                usulan koreksi — petugas desa memeriksanya dan memberi tahu hasilnya.
+            </p>
+            <AppButton href="/warga/koreksi" variant="secondary" size="sm" class="mt-3">
+                <FilePen class="size-4" aria-hidden="true" />
+                Usulkan koreksi data
+            </AppButton>
         </AppAlert>
 
         <AppAlert v-if="anggota.length === 0" type="warning" title="Data keluarga belum terlihat">

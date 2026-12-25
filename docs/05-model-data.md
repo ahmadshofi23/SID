@@ -1201,6 +1201,8 @@ SET FOREIGN_KEY_CHECKS = 1;
 | Pengajuan surat | 5 tahun | Arsip dingin |
 | Surat terbit (PDF) | **Permanen** | — (dokumen bernilai hukum) |
 | Pengaduan selesai | 3 tahun | Anonimkan identitas pelapor |
+| Usulan koreksi data (`data_correction_requests`) | 5 tahun | Arsip bersama audit log — ia keterangan yang mendasari satu perubahan data penduduk, dan menghapusnya menyisakan perubahan tanpa dasarnya |
+| Foto bukti usulan koreksi | ikut usulannya (5 tahun) | Dihapus bersama barisnya |
 | Audit log | 5 tahun | `audit_logs_archive` (*immutable*) |
 | Berkas pengajuan ditolak | 1 tahun | Hapus permanen |
 | Sesi & token | 30 hari | Hapus |

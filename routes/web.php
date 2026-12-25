@@ -27,6 +27,7 @@ use App\Http\Controllers\Letter\LetterVerificationController;
 use App\Http\Controllers\Letter\MutationOfferController;
 use App\Http\Controllers\NotificationController;
 use App\Http\Controllers\Population\AnomalyController;
+use App\Http\Controllers\Population\DataCorrectionController;
 use App\Http\Controllers\Population\FamilyController;
 use App\Http\Controllers\Population\ImportController;
 use App\Http\Controllers\Population\MutationController;
@@ -295,6 +296,40 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:keluarga.ubah')->name('keluarga.move-member');
         Route::post('keluarga/{id}/nomor-kk', [FamilyController::class, 'revealKkNumber'])
             ->middleware('izin:data_pribadi.lihat_penuh')->name('keluarga.reveal-kk');
+
+        /* ------------------- Usul koreksi data (FR-PDK-16) ------------------
+         | Alur maker-checker, BR-07, E2E-10.
+         |
+         | DUA IZIN YANG BERBEDA, dan pembagiannya adalah inti butir ini:
+         |   - `penduduk.usul_koreksi` MENGUSULKAN (Kepala Dusun, dan Admin
+         |     Desa lewat izin menyeluruh).
+         |   - `penduduk.koreksi_tinjau` MEMUTUSKAN. Izin tersendiri, bukan
+         |     `penduduk.ubah`: FR-PDK-16 menyebut Admin Desa sebagai
+         |     pemutusnya, sementara `penduduk.ubah` juga dipegang Operator
+         |     dan Kasi Pemerintahan.
+         |
+         | Antreannya terbuka bagi KEDUANYA — pengusul membukanya untuk
+         | melihat nasib usulannya, pemeriksa untuk memutuskannya — dan
+         | isinya disaring menurut kewenangan di pengendalinya.
+         |
+         | Segmen `usul-koreksi` berdiri sendiri, bukan `penduduk/usul-koreksi`:
+         | alasan yang sama dengan `penduduk-terhapus`, yaitu agar ia tidak
+         | pernah tertangkap `penduduk/{id}`.
+         */
+        Route::get('usul-koreksi', [DataCorrectionController::class, 'index'])
+            ->middleware('izin:penduduk.usul_koreksi,penduduk.koreksi_tinjau')
+            ->name('usul-koreksi.index');
+        Route::get('penduduk/{id}/usul-koreksi', [DataCorrectionController::class, 'create'])
+            ->middleware('izin:penduduk.usul_koreksi')->name('usul-koreksi.create');
+        Route::post('penduduk/{id}/usul-koreksi', [DataCorrectionController::class, 'store'])
+            ->middleware('izin:penduduk.usul_koreksi')->name('usul-koreksi.store');
+        Route::get('usul-koreksi/{id}/foto', [DataCorrectionController::class, 'photo'])
+            ->middleware('izin:penduduk.usul_koreksi,penduduk.koreksi_tinjau')
+            ->name('usul-koreksi.photo');
+        Route::post('usul-koreksi/{id}/setujui', [DataCorrectionController::class, 'approve'])
+            ->middleware('izin:penduduk.koreksi_tinjau')->name('usul-koreksi.approve');
+        Route::post('usul-koreksi/{id}/tolak', [DataCorrectionController::class, 'reject'])
+            ->middleware('izin:penduduk.koreksi_tinjau')->name('usul-koreksi.reject');
 
         // Mutasi penduduk (Sprint 3)
         Route::get('mutasi', [MutationController::class, 'index'])

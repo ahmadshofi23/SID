@@ -30,7 +30,7 @@ use SplFileInfo;
 final class RepositoryBoundaryTest extends TestCase
 {
     /** Model yang mewakili tabel dijaga (config/sid.php guarded_tables). */
-    private const GUARDED_MODELS = ['Resident', 'Family', 'Complaint'];
+    private const GUARDED_MODELS = ['Resident', 'Family', 'Complaint', 'DataCorrectionRequest'];
 
     /** Direktori yang DILARANG mengakses tabel dijaga secara langsung. */
     private const RESTRICTED_DIRS = [
@@ -70,7 +70,10 @@ final class RepositoryBoundaryTest extends TestCase
                 }
 
                 // DB::table('residents') dan sejenisnya juga melewati repository.
-                foreach (['residents', 'families', 'letter_requests', 'letters', 'complaints'] as $table) {
+                foreach ([
+                    'residents', 'families', 'letter_requests', 'letters', 'complaints',
+                    'data_correction_requests',
+                ] as $table) {
                     if (preg_match('/DB::table\(\s*[\'"]'.$table.'[\'"]/', $contents)) {
                         $violations[] = sprintf(
                             '%s — DB::table(\'%s\') melewati lapis repository', $relative, $table
@@ -166,6 +169,7 @@ final class RepositoryBoundaryTest extends TestCase
         $scopedTypes = [
             'ResidentRepository', 'FamilyRepository', 'ComplaintRepository',
             'ResidentService', 'FamilyService', 'RegionService', 'ComplaintService',
+            'DataCorrectionRepository', 'DataCorrectionService',
             'DashboardService',
             'AccessScope',
         ];

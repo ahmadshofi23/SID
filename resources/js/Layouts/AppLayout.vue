@@ -66,6 +66,15 @@ const groups = computed<NavGroup[]>(() => [
               pattern: '/kependudukan/keluarga', icon: House, show: can('keluarga.lihat') },
             { label: 'Mutasi Penduduk', route: '/kependudukan/mutasi',
               pattern: '/kependudukan/mutasi', icon: ArrowRightLeft, show: can('mutasi.lihat') },
+            /*
+             * "Usul Koreksi" di sini, bukan di bawah "Kelola Data": yang
+             * membukanya adalah Kepala Dusun yang baru pulang berkeliling
+             * dan Admin Desa yang memutuskan antreannya — keduanya sedang
+             * mengurus data penduduk, bukan sedang membereskan mutunya.
+             */
+            { label: 'Usul Koreksi', route: '/kependudukan/usul-koreksi',
+              pattern: '/kependudukan/usul-koreksi', icon: FilePen,
+              show: can('penduduk.usul_koreksi') || can('penduduk.koreksi_tinjau') },
             { label: 'Statistik', route: '/kependudukan/statistik',
               pattern: '/kependudukan/statistik', icon: ChartColumn, show: can('penduduk.lihat') },
             { label: 'Wilayah', route: '/kependudukan/wilayah',

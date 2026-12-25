@@ -59,6 +59,7 @@ Alasan, konsekuensi, dan hal yang dikorbankan dari setiap keputusan: **[00 Log K
 | 21 | [Laporan Sprint 7](docs/21-laporan-sprint-7.md) | PM, Dev, Sponsor | 1.0 |
 | 22 | [Uji Penetrasi Sprint 7](docs/22-uji-penetrasi-sprint-7.md) | Security, Dev | 1.0 |
 | 23 | [Uji Beban, Volume & Tekanan Sprint 7](docs/23-uji-beban-sprint-7.md) | QA, DevOps, PM | 1.0 |
+| 24 | [Backlog Pasca-Sprint 7: Celah & Urutan Pengerjaan](docs/24-backlog-pasca-sprint-7.md) | PM, Dev, Sponsor | 1.0 |
 
 ## Cara membaca
 - **Non-teknis (Kades, Sekdes, sponsor):** 00, 01, 02, 11, 13

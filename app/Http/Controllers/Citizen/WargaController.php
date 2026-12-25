@@ -6,20 +6,30 @@ namespace App\Http\Controllers\Citizen;
 
 use App\Auth\AccessScope;
 use App\Http\Controllers\Controller;
+use App\Http\Requests\Population\StoreCorrectionRequest;
 use App\Http\Resources\ComplaintPresenter;
+use App\Http\Resources\DataCorrectionPresenter;
 use App\Http\Resources\LetterRequestPresenter;
+use App\Models\DataCorrectionRequest;
 use App\Models\LetterAttachment;
 use App\Models\LetterRequest;
 use App\Models\LetterType;
 use App\Models\Resident;
 use App\Repositories\ComplaintRepository;
+use App\Repositories\DataCorrectionRepository;
 use App\Repositories\LetterRequestRepository;
 use App\Repositories\ResidentRepository;
 use App\Services\Letter\DynamicFormValidator;
 use App\Services\Letter\LetterAttachmentService;
 use App\Services\Letter\LetterRequestService;
+use App\Services\Population\DataCorrectionService;
+use App\Services\Upload\PrivateImageStore;
+use App\Support\CorrectableFields;
+use Illuminate\Database\Eloquent\Collection;
+use Illuminate\Database\Eloquent\Collection as EloquentCollection;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -307,6 +317,123 @@ final class WargaController extends Controller
     public function belumAktif(): Response
     {
         return Inertia::render('Warga/BelumAktif');
+    }
+
+    /* ======================== Usul koreksi data ========================== */
+
+    /**
+     * Hak MEMPERBAIKI data diri — docs/08 §2, FR-PDK-16.
+     *
+     * Jalur yang sama dengan usulan Kepala Dusun, dan itu disengaja: yang
+     * berubah hanyalah siapa yang mengusulkan. Membuat jalur kedua berarti
+     * dua antrean yang harus ditimbang terpisah, dua bentuk pemberitahuan,
+     * dan dua tempat aturan "satu usulan tertunda per field" harus ditulis.
+     *
+     * Lingkupnya satu KK (RULE-11), bukan hanya diri sendiri: yang datanya
+     * keliru sering kali anak yang belum punya akun atau orang tua yang
+     * tidak memakai ponsel, sementara yang membuka layar ini adalah satu
+     * orang di rumah itu. Membatasinya ke diri sendiri berarti hak
+     * memperbaiki hanya dimiliki orang yang kebetulan mendaftar.
+     */
+    public function koreksi(
+        Request $request,
+        ResidentRepository $residents,
+        DataCorrectionRepository $corrections,
+        AccessScope $scope,
+    ): Response {
+        $anggota = $scope->familyId === null
+            ? collect()
+            : $residents->membersOfFamily($scope->familyId);
+
+        $nilaiSekarang = [];
+
+        foreach ($anggota as $orang) {
+            $nilaiSekarang[$orang->id] = CorrectableFields::currentValues($orang);
+        }
+
+        $page = $corrections->queue(mine: true, perPage: 20);
+
+        return Inertia::render('Warga/Koreksi', [
+            'anggota' => $anggota->map(fn (Resident $r): array => [
+                'id' => $r->id,
+                'full_name' => $r->full_name,
+                'is_me' => $r->id === $scope->residentId,
+            ])->values()->all(),
+            'dipilih' => $request->string('penduduk')->toString() ?: $scope->residentId,
+            'fields' => CorrectableFields::forForm(),
+            'nilaiSekarang' => $nilaiSekarang,
+            'usulan' => array_map(
+                fn (DataCorrectionRequest $r): array => DataCorrectionPresenter::row(
+                    $r, '/warga/koreksi'
+                ),
+                $page->items(),
+            ),
+            'slaHariKerja' => DataCorrectionRequest::SLA_WORKING_DAYS,
+        ]);
+    }
+
+    public function koreksiKirim(
+        StoreCorrectionRequest $request,
+        ResidentRepository $residents,
+        DataCorrectionService $service,
+    ): RedirectResponse {
+        $request->validate(
+            ['resident_id' => ['required', 'string']],
+            ['resident_id.required' => 'Pilih anggota keluarga yang datanya hendak dikoreksi.'],
+        );
+
+        // Di luar satu KK -> 404, bukan 403 (docs/06 §4).
+        $resident = $residents->findOrFail($request->string('resident_id')->toString());
+        $user = $request->user();
+        abort_if($user === null, 403);
+
+        $service->propose(
+            resident: $resident,
+            requester: $user,
+            field: $request->string('field')->toString(),
+            proposedValue: $request->input('proposed_value') === null
+                ? null
+                : (string) $request->input('proposed_value'),
+            reason: $request->string('reason')->toString(),
+            photo: $request->file('foto') instanceof UploadedFile
+                ? $request->file('foto')
+                : null,
+        );
+
+        return redirect()
+            ->route('warga.koreksi')
+            ->with('status', 'Usulan koreksi terkirim. Petugas desa akan menanggapinya '
+                .'paling lambat '.DataCorrectionRequest::SLA_WORKING_DAYS.' hari kerja.');
+    }
+
+    /**
+     * Foto bukti usulan milik warga sendiri.
+     *
+     * Rute tersendiri dari jalur petugas, bukan satu rute untuk keduanya:
+     * yang membedakan bukan berkasnya melainkan lapis yang menjaganya —
+     * di sini middleware `warga` beserta lingkup satu KK, di sana izin
+     * granular beserta lingkup wilayah.
+     */
+    public function koreksiFoto(
+        string $id,
+        DataCorrectionRepository $corrections,
+        PrivateImageStore $images,
+    ): StreamedResponse {
+        $usulan = $corrections->findOrFail($id);
+
+        abort_unless($usulan->hasPhoto(), 404);
+
+        $disk = $images->disk();
+        $path = (string) $usulan->photo_path;
+
+        abort_unless($disk->exists($path), 404);
+
+        return $disk->response($path, $usulan->photo_name ?? 'bukti.jpg', [
+            'Content-Type' => $disk->mimeType($path) ?: 'application/octet-stream',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ], 'inline');
     }
 
     /* ================================ Bantu =============================== */

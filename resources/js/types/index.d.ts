@@ -600,3 +600,49 @@ export interface AuditLogFilters {
     from: string
     to: string
 }
+
+/* ====================== Usul koreksi data (FR-PDK-16) ====================== */
+
+export type DataCorrectionStatus = 'menunggu' | 'disetujui' | 'ditolak'
+
+/**
+ * Satu usulan koreksi, sebagaimana dikirim DataCorrectionPresenter.
+ *
+ * Nilainya SUDAH diterjemahkan di server (`nilai_lama`, `nilai_baru`,
+ * `nilai_sekarang` adalah label siap tampil, bukan kode). `foto_url` menunjuk
+ * rute berizin, bukan berkas di penyimpanan: foto bukti ada di disk privat.
+ */
+export interface DataCorrection {
+    id: string
+    resident: { id: string; full_name: string; nik_masked: string }
+    field: string
+    field_label: string
+    nilai_lama: string
+    nilai_baru: string
+    nilai_sekarang: string
+    /** Nilai pada data penduduk sudah berubah sejak usulan ini dibuat. */
+    basi: boolean
+    alasan: string
+    status: DataCorrectionStatus
+    status_label: string
+    pengusul: string
+    diajukan_pada: string
+    tenggat: string
+    terlambat: boolean
+    pemeriksa: string | null
+    diputuskan_pada: string | null
+    catatan_pemeriksa: string | null
+    ada_foto: boolean
+    foto_url: string | null
+    nama_foto: string | null
+}
+
+/** Definisi satu field yang dapat diusulkan koreksinya (CorrectableFields). */
+export interface CorrectableField {
+    value: string
+    label: string
+    kind: 'text' | 'date' | 'choice' | 'phone' | 'email'
+    required: boolean
+    hint: string | null
+    options: Option[]
+}
