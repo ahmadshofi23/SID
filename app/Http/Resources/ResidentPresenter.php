@@ -46,6 +46,33 @@ final class ResidentPresenter
     }
 
     /**
+     * Baris daftar penduduk TERHAPUS — FR-PDK-06.
+     *
+     * Keterangan penghapusan (siapa, kapan, mengapa) diambil dari audit log,
+     * bukan dari kolom tabel `residents`. Itu disengaja: `deleted_at` hanya
+     * menyimpan kapan, sementara pertanyaan yang sebenarnya diajukan orang
+     * yang membuka halaman ini adalah siapa yang menghapus dan atas alasan
+     * apa — dan satu-satunya tempat yang menyimpannya secara append-only
+     * adalah audit log (ADR-005).
+     *
+     * @param  array{pelaku: string, waktu: mixed, alasan: string|null}|null  $deletion
+     * @return array<string, mixed>
+     */
+    public static function trashedRow(Resident $resident, ?array $deletion = null): array
+    {
+        return [
+            ...self::row($resident),
+
+            'deleted_at_label' => $resident->deleted_at === null ? null : $resident->deleted_at
+                ->setTimezone(config('sid.timezone'))
+                ->locale('id')
+                ->translatedFormat('d M Y, H:i').' WIB',
+            'deleted_by' => $deletion['pelaku'] ?? null,
+            'delete_reason' => $deletion['alasan'] ?? null,
+        ];
+    }
+
+    /**
      * Bentuk lengkap untuk halaman detail.
      *
      * @return array<string, mixed>

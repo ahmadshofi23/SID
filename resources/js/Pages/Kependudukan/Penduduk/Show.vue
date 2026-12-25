@@ -88,7 +88,7 @@ const keluarga = [
                     v-if="can('penduduk.hapus')"
                     :action="`/kependudukan/penduduk/${resident.id}`"
                     :title="`Hapus data ${resident.full_name}?`"
-                    body="Data tidak hilang permanen — ia disembunyikan dan masih dapat dipulihkan Admin Desa. Surat yang pernah terbit atas nama orang ini tetap tersimpan."
+                    body="Data tidak hilang permanen — ia disembunyikan dan tetap dapat dipulihkan dari daftar Penduduk Terhapus. Surat yang pernah terbit atas nama orang ini tetap tersimpan."
                     confirm-label="Ya, hapus data"
                 />
             </div>

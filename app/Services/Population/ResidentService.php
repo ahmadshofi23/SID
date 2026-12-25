@@ -5,6 +5,9 @@ declare(strict_types=1);
 namespace App\Services\Population;
 
 use App\Models\Resident;
+use App\Models\ResidentMutation;
+use App\Models\User;
+use App\Repositories\LetterRequestRepository;
 use App\Repositories\ResidentRepository;
 use App\Services\Audit\AuditLogger;
 use App\Support\Pii\Nik;
@@ -23,6 +26,7 @@ final class ResidentService
 {
     public function __construct(
         private readonly ResidentRepository $residents,
+        private readonly LetterRequestRepository $letterRequests,
         private readonly AuditLogger $audit,
         private readonly StatisticsService $statistics,
     ) {}
@@ -86,11 +90,13 @@ final class ResidentService
     }
 
     /**
-     * Penghapusan hanya SOFT DELETE (RULE-08).
+     * Penghapusan dari antarmuka adalah SOFT DELETE (RULE-08).
      *
      * Data penduduk punya nilai historis: surat yang pernah terbit merujuk
-     * padanya, dan statistik tahun lalu harus tetap dapat dijelaskan.
-     * Penghapusan permanen tidak disediakan di antarmuka sama sekali.
+     * padanya, dan statistik tahun lalu harus tetap dapat dijelaskan. Baris
+     * yang terhapus karena itu tetap ada dan dapat dipulihkan — lihat
+     * restore(). Pemusnahannya ada di purge(), dengan izin tersendiri dan
+     * pagar yang jauh lebih sempit.
      */
     public function delete(Resident $resident, string $reason): void
     {
@@ -132,6 +138,123 @@ final class ResidentService
             $this->audit->log('resident.restored', $resident, context: [
                 'nama' => $resident->full_name,
             ]);
+        }));
+    }
+
+    /**
+     * Pemusnahan permanen — FR-PDK-06, RULE-08.
+     *
+     * Satu-satunya tindakan dalam sistem ini yang benar-benar menghilangkan
+     * data warga, dan karena itu yang paling dibatasi: izin tersendiri
+     * (`penduduk.hapus_permanen`, pada matriks RBAC hanya Admin Desa), hanya
+     * atas baris yang SUDAH terhapus, wajib beralasan, dan hanya bila tidak
+     * ada satu pun catatan lain yang menunjuk orang ini.
+     *
+     * MENGAPA ADA PEMERIKSAAN KETERGANTUNGAN, bukan sekadar forceDelete():
+     * `letter_requests.resident_id` dan `resident_mutations.resident_id`
+     * menunjuk tabel ini dengan `RESTRICT` (migrasi Sprint 1 butir 2), dan
+     * `users.resident_id` dengan `SET NULL`. Tanpa pemeriksaan ini, dua hal
+     * terjadi: yang pertama gagal sebagai galat kendala basis data yang tidak
+     * dapat dibaca petugas, dan yang kedua BERHASIL — meninggalkan akun warga
+     * yang masih dapat masuk tetapi tidak tertaut pada siapa pun, yang tidak
+     * melihat apa-apa dan tidak dapat mengajukan apa pun tanpa ada yang tahu
+     * sebabnya.
+     *
+     * Yang dapat dimusnahkan karena itu praktis hanya satu hal: baris yang
+     * salah dimasukkan dan belum pernah dipakai — data ganda hasil impor,
+     * salah ketik yang dimasukkan dua kali. Itu memang satu-satunya yang
+     * pantas hilang.
+     */
+    public function purge(Resident $resident, string $reason): void
+    {
+        if (trim($reason) === '') {
+            throw ValidationException::withMessages([
+                'reason' => 'Alasan pemusnahan wajib diisi.',
+            ]);
+        }
+
+        if ($resident->deleted_at === null) {
+            throw ValidationException::withMessages([
+                'reason' => 'Hapus data ini lebih dulu sebelum memusnahkannya.',
+            ]);
+        }
+
+        $this->guardNoDependents($resident);
+
+        $this->withStatisticsRefresh(fn () => DB::transaction(function () use ($resident, $reason): void {
+            /*
+             * Dicatat SEBELUM baris hilang, dan dengan isi yang lebih lengkap
+             * daripada penghapusan biasa. Setelah ini tidak ada lagi yang
+             * dapat ditelusuri: baris audit inilah satu-satunya keterangan
+             * bahwa orang ini pernah ada di basis data desa — dan jawaban
+             * bagi pertanyaan "mengapa data ini hilang" setahun kemudian.
+             *
+             * NIK hanya dalam bentuk tersamar: baris audit tidak boleh
+             * menjadi tempat penyimpanan NIK yang lolos dari enkripsi
+             * (RULE-07). Kuncinya `nik_tersamar`, bukan `nik`, agar
+             * PiiRedactor tidak menyapu nilai yang sudah aman ini.
+             */
+            $this->audit->log('resident.purged', $resident, context: [
+                'nama' => $resident->full_name,
+                'nik_tersamar' => $resident->nik_masked,
+                'lahir' => $resident->birth_date->format('Y-m-d'),
+                'wilayah' => $resident->region_id,
+                'dihapus_pada' => $resident->deleted_at?->toIso8601String(),
+                'alasan' => $reason,
+            ]);
+
+            $resident->forceDelete();
+        }));
+    }
+
+    /**
+     * Tolak pemusnahan bila masih ada catatan yang menunjuk penduduk ini.
+     *
+     * Pesannya menyebut JUMLAH dan JENIS catatannya, bukan hanya "tidak
+     * dapat dimusnahkan": Admin Desa yang hendak membersihkan data ganda
+     * perlu tahu bahwa yang ia pilih justru baris yang sudah dipakai —
+     * biasanya tanda bahwa yang ganda adalah baris yang satunya.
+     */
+    private function guardNoDependents(Resident $resident): void
+    {
+        $blockers = [];
+
+        if (($letters = $this->letterRequests->countForResidentIgnoringScope($resident->id)) > 0) {
+            $blockers[] = "{$letters} pengajuan/arsip surat";
+        }
+
+        if (($mutations = ResidentMutation::query()->where('resident_id', $resident->id)->count()) > 0) {
+            $blockers[] = "{$mutations} catatan mutasi";
+        }
+
+        if (User::query()->where('resident_id', $resident->id)->exists()) {
+            $blockers[] = 'satu akun warga yang tertaut';
+        }
+
+        /*
+         * Usulan koreksi ikut menahan pemusnahan — `fk_dcr_resident` memakai
+         * RESTRICT, jadi tanpa pemeriksaan ini pemusnahannya berhenti sebagai
+         * galat kendala basis data yang tidak dapat dibaca petugas.
+         *
+         * Dihitung TANPA memandang lingkup: pertanyaannya bukan "apa yang
+         * boleh dilihat pemusnah", melainkan "apakah masih ada baris yang
+         * merujuk orang ini".
+         */
+        if (($usulan = $this->corrections->countForResidentIgnoringScope($resident->id)) > 0) {
+            $blockers[] = "{$usulan} usulan koreksi data";
+        }
+
+        if ($blockers === []) {
+            return;
+        }
+
+        throw ValidationException::withMessages([
+            'reason' => 'Data ini tidak dapat dimusnahkan karena masih dirujuk '
+                .implode(' dan ', $blockers).'. Data yang sudah dipakai tetap '
+                .'tersimpan sebagai terhapus — itu yang menjaga surat dan '
+                .'statistik lama tetap dapat dijelaskan.',
+        ]);
+    }
 
     /**
      * Segarkan tabel ringkasan SETELAH transaksi selesai.

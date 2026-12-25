@@ -60,6 +60,7 @@ final class ChangeHistoryService
         'resident.updated' => 'Data penduduk diubah',
         'resident.deleted' => 'Data penduduk dihapus',
         'resident.restored' => 'Data penduduk dipulihkan',
+        'resident.purged' => 'Data penduduk dimusnahkan permanen',
         'family.created' => 'Kartu keluarga dibuat',
         'family.updated' => 'Kartu keluarga diubah',
         'family.deleted' => 'Kartu keluarga dihapus',
@@ -98,6 +99,49 @@ final class ChangeHistoryService
                 'perubahan' => $this->formatChanges($entry->changes ?? []),
                 'catatan' => $entry->context,
             ]);
+    }
+
+    /**
+     * Keterangan penghapusan untuk SEKUMPULAN penduduk — satu kueri.
+     *
+     * Dipakai daftar penduduk terhapus, yang tanpa ini akan memanggil
+     * forEntity() per baris: lima puluh baris = lima puluh kueri, pada
+     * halaman yang isinya justru dibaca dengan tenang. Yang diambil hanya
+     * baris `resident.deleted` TERAKHIR per penduduk — penghapusan sebelum
+     * pemulihan tidak lagi menjelaskan keadaan sekarang.
+     *
+     * @param  list<string>  $ids
+     * @return array<string, array{pelaku: string, waktu: Carbon|null, alasan: string|null}>
+     */
+    public function deletionsFor(array $ids, string $entityType = 'Resident'): array
+    {
+        if ($ids === []) {
+            return [];
+        }
+
+        $entries = AuditLog::query()
+            ->where('entity_type', $entityType)
+            ->where('action', 'resident.deleted')
+            ->whereIn('entity_id', $ids)
+            ->orderBy('id')
+            ->get();
+
+        $result = [];
+
+        foreach ($entries as $entry) {
+            $context = $entry->context ?? [];
+            $reason = $context['alasan'] ?? null;
+
+            // Ditimpa berurutan menurut id yang menaik, sehingga yang
+            // tersimpan adalah baris terakhir untuk penduduk itu.
+            $result[(string) $entry->entity_id] = [
+                'pelaku' => $entry->actor_name ?? 'sistem',
+                'waktu' => $entry->created_at,
+                'alasan' => is_string($reason) ? $reason : null,
+            ];
+        }
+
+        return $result;
     }
 
     /**

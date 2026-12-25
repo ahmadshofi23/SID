@@ -65,6 +65,7 @@ Diturunkan langsung dari karakteristik pengguna (SRS §2.2):
 ├── /dashboard                      Ringkasan + tugas saya + peringatan SLA
 ├── /kependudukan
 │   ├── /penduduk                   Daftar · detail · tambah · impor · ekspor
+│   ├── /penduduk-terhapus          Pulihkan · musnahkan permanen (Admin Desa)
 │   ├── /keluarga
 │   ├── /mutasi                     Lahir · Mati · Pindah Datang · Pindah Keluar
 │   ├── /wilayah                    Dusun / RW / RT

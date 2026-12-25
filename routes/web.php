@@ -248,6 +248,16 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:penduduk.tambah')->name('penduduk.store');
         Route::get('penduduk/cari', [ResidentController::class, 'suggest'])
             ->middleware('izin:penduduk.lihat')->name('penduduk.suggest');
+        /*
+         * Daftar penduduk terhapus — FR-PDK-06.
+         *
+         * Segmen TERSENDIRI (`penduduk-terhapus`), bukan `penduduk/terhapus`:
+         * yang kedua akan ditangkap `penduduk/{id}` bila suatu saat urutan
+         * deklarasinya bergeser, dan bentuk kegagalannya adalah 404 yang
+         * membingungkan. Pola yang sama dipakai `penduduk-ekspor`.
+         */
+        Route::get('penduduk-terhapus', [ResidentController::class, 'trashed'])
+            ->middleware('izin:penduduk.hapus')->name('penduduk.trashed');
         Route::get('penduduk/{id}', [ResidentController::class, 'show'])
             ->middleware('izin:penduduk.lihat')->name('penduduk.show');
         Route::get('penduduk/{id}/ubah', [ResidentController::class, 'edit'])
@@ -256,6 +266,11 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:penduduk.ubah')->name('penduduk.update');
         Route::delete('penduduk/{id}', [ResidentController::class, 'destroy'])
             ->middleware('izin:penduduk.hapus')->name('penduduk.destroy');
+        Route::post('penduduk/{id}/pulihkan', [ResidentController::class, 'restore'])
+            ->middleware('izin:penduduk.hapus')->name('penduduk.restore');
+        // Pemusnahan permanen — izin terpisah, lihat PermissionSeeder (RULE-08).
+        Route::delete('penduduk/{id}/permanen', [ResidentController::class, 'forceDestroy'])
+            ->middleware('izin:penduduk.hapus_permanen')->name('penduduk.purge');
 
         // Pembukaan NIK penuh — izin terpisah, selalu tercatat (RULE-07)
         Route::post('penduduk/{id}/nik', [ResidentController::class, 'revealNik'])

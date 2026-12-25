@@ -4,11 +4,13 @@ declare(strict_types=1);
 
 namespace App\Repositories;
 
+use App\Auth\ResidentScopeFilter;
 use App\Models\Region;
 use App\Models\Resident;
 use App\Support\NameNormalizer;
 use App\Support\Pii\Nik;
 use App\Support\Pii\PiiCipher;
+use App\Support\Sql;
 use Illuminate\Contracts\Pagination\CursorPaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
@@ -34,47 +36,7 @@ final class ResidentRepository extends GuardedRepository
      */
     protected function applyScope(Builder $query): Builder
     {
-        // Anonim tidak boleh melihat satu baris pun. Statistik publik dilayani
-        // tabel ringkasan `population_stats`, bukan tabel ini (ADR-007).
-        if ($this->scope->userId === null) {
-            return $query->whereRaw('1 = 0');
-        }
-
-        // Warga: hanya dirinya & anggota satu KK (RULE-11).
-        if ($this->scope->isFamilyLimited()) {
-            $familyId = $this->scope->familyId;
-
-            if ($familyId === null) {
-                // Akun warga belum tertaut ke KK -> tidak melihat apa pun.
-                return $query->where('id', $this->scope->residentId ?? '-');
-            }
-
-            return $query->where(function (Builder $q) use ($familyId): void {
-                $q->where('family_id', $familyId)
-                    ->orWhere('id', $this->scope->residentId ?? '-');
-            });
-        }
-
-        // Kepala Dusun / RT: hanya wilayah yang ditugaskan.
-        if ($this->scope->isRegionLimited()) {
-            $paths = $this->scope->regionPaths ?? [];
-
-            if ($paths === []) {
-                // Dibatasi wilayah tetapi belum ditugaskan -> fail closed.
-                return $query->whereRaw('1 = 0');
-            }
-
-            return $query->whereHas('region', function (Builder $q) use ($paths): void {
-                $q->where(function (Builder $inner) use ($paths): void {
-                    foreach ($paths as $path) {
-                        $inner->orWhere('path', $path)
-                            ->orWhere('path', 'like', $path.'/%');
-                    }
-                });
-            });
-        }
-
-        return $query;
+        return ResidentScopeFilter::apply($query, $this->scope);
     }
 
     /**
@@ -137,6 +99,69 @@ final class ResidentRepository extends GuardedRepository
             ->orderBy('full_name_norm')
             ->orderBy('id')
             ->cursorPaginate(min($perPage, 50));
+    }
+
+    /**
+     * Penduduk TERHAPUS dalam lingkup pengguna — FR-PDK-06.
+     *
+     * Lingkup akses tetap berlaku apa adanya: penduduk yang terhapus tetap
+     * milik dusunnya. Pada matriks RBAC saat ini hanya Admin Desa memegang
+     * `penduduk.hapus`, jadi praktisnya daftar ini tak terbatas — tetapi
+     * bila izin itu kelak dilimpahkan, ia tidak menjadi pintu belakang ke
+     * data wilayah lain.
+     *
+     * Diurutkan menurut waktu penghapusan, terbaru lebih dulu: yang baru
+     * dihapus adalah yang paling mungkin dihapus karena salah.
+     *
+     * @return CursorPaginator<int, Resident>
+     */
+    public function trashed(?string $term = null, int $perPage = 50): CursorPaginator
+    {
+        $query = $this->scoped()
+            ->onlyTrashed()
+            ->with(['region.parent.parent', 'family']);
+
+        if ($term !== null && trim($term) !== '') {
+            $term = trim($term);
+
+            if (Nik::isWellFormed(Nik::normalize($term))) {
+                $query->where('nik_hash', app(PiiCipher::class)->hash(Nik::normalize($term)));
+            } else {
+                $norm = NameNormalizer::normalize($term);
+                $query->where('full_name_norm', 'like', '%'.$norm.'%');
+            }
+        }
+
+        return $query
+            ->orderByDesc('deleted_at')
+            ->orderBy('id')
+            ->cursorPaginate(min($perPage, 50));
+    }
+
+    /**
+     * Satu penduduk TERHAPUS dalam lingkup pengguna.
+     *
+     * Terpisah dari findOrFail() dengan sengaja: pemulihan dan pemusnahan
+     * hanya boleh menyentuh baris yang memang sudah terhapus. Memakai
+     * `withTrashed()` akan membuat rute `pulihkan` menerima penduduk aktif
+     * dan "memulihkannya" tanpa akibat apa pun — berhasil tanpa arti.
+     */
+    public function findTrashedOrFail(string $id): Resident
+    {
+        $resident = $this->scoped()->onlyTrashed()->whereKey($id)->first();
+
+        if ($resident === null) {
+            // 404, bukan 403 — docs/06-api-spec.md §4.
+            abort(404);
+        }
+
+        return $resident;
+    }
+
+    /** Jumlah penduduk terhapus dalam lingkup pengguna. */
+    public function countTrashed(): int
+    {
+        return $this->scoped()->onlyTrashed()->count();
     }
 
     /** Cari berdasarkan NIK persis. Mengembalikan null bila di luar lingkup. */
@@ -209,7 +234,7 @@ final class ResidentRepository extends GuardedRepository
     {
         return $this->scoped()
             ->where('family_id', $familyId)
-            ->orderByRaw("FIELD(family_relation_code, 'kepala_keluarga') DESC")
+            ->orderByRaw(Sql::orderByValues('family_relation_code', ['kepala_keluarga']))
             ->orderBy('birth_date')
             ->get();
     }
@@ -384,7 +409,7 @@ final class ResidentRepository extends GuardedRepository
             ->select('family_id')
             ->whereNotNull('family_id')
             ->groupBy('family_id')
-            ->havingRaw("SUM(family_relation_code = 'kepala_keluarga') = 0")
+            ->havingRaw(Sql::countWhere("family_relation_code = 'kepala_keluarga'").' = 0')
             ->limit($limit)
             ->pluck('family_id');
 
@@ -714,20 +739,23 @@ final class ResidentRepository extends GuardedRepository
     {
         $rows = Resident::query()
             ->toBase()
-            ->selectRaw(<<<'SQL'
-                region_id,
-                gender,
-                CASE
-                    WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 5  THEN '0-4'
-                    WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 15 THEN '5-14'
-                    WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 25 THEN '15-24'
-                    WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 45 THEN '25-44'
-                    WHEN TIMESTAMPDIFF(YEAR, birth_date, CURDATE()) < 65 THEN '45-64'
-                    ELSE '65+'
-                END AS age_group,
-                religion_code, education_code, occupation_code, marital_status_code,
-                COUNT(*) AS total
-            SQL)
+            ->selectRaw(
+                // Umur dihitung sekali lalu ditempel ke tiap ambang.
+                str_replace('{umur}', Sql::ageInYears('birth_date'), <<<'SQL'
+                    region_id,
+                    gender,
+                    CASE
+                        WHEN {umur} < 5  THEN '0-4'
+                        WHEN {umur} < 15 THEN '5-14'
+                        WHEN {umur} < 25 THEN '15-24'
+                        WHEN {umur} < 45 THEN '25-44'
+                        WHEN {umur} < 65 THEN '45-64'
+                        ELSE '65+'
+                    END AS age_group,
+                    religion_code, education_code, occupation_code, marital_status_code,
+                    COUNT(*) AS total
+                    SQL)
+            )
             ->whereNull('deleted_at')
             ->where('status', Resident::STATUS_ACTIVE)
             ->groupBy(

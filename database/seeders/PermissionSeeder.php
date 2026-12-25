@@ -23,6 +23,18 @@ final class PermissionSeeder extends Seeder
             'penduduk.tambah' => 'Menambah penduduk',
             'penduduk.ubah' => 'Mengubah data penduduk',
             'penduduk.hapus' => 'Menghapus penduduk',
+            /*
+             * Izin TERSENDIRI, bukan bagian dari `penduduk.hapus`.
+             *
+             * RULE-08 memisahkan dua tindakan yang dari luar tampak
+             * serupa: menghapus (dapat dipulihkan) dan memusnahkan
+             * (tidak dapat). Yang kedua menghilangkan baris beserta
+             * riwayat perubahannya, dan docs/02 RULE-08 menyebut
+             * Admin Desa sebagai satu-satunya pemegangnya. Bila kelak
+             * `penduduk.hapus` dilimpahkan ke peran lain, pemisahan ini
+             * membuat pelimpahan itu tidak ikut membawa pemusnahan.
+             */
+            'penduduk.hapus_permanen' => 'Menghapus penduduk secara permanen',
             'penduduk.impor' => 'Impor data penduduk massal',
             'penduduk.ekspor' => 'Ekspor data penduduk',
             'penduduk.usul_koreksi' => 'Mengusulkan koreksi data penduduk',

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue'
 import { Head, Link, router } from '@inertiajs/vue3'
-import { Users, Plus, Search, FilterX, Download, Upload } from '@lucide/vue'
+import { Users, Plus, Search, FilterX, Download, Upload, Trash2 } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
 import SelectField from '@/Components/SelectField.vue'
@@ -18,6 +18,7 @@ const props = defineProps<{
     filters: Record<string, string | null>
     regions: Record<string, string>
     statusCounts: Record<string, number>
+    trashedCount: number
 }>()
 
 const { can } = usePageData()
@@ -93,6 +94,13 @@ const total = () => Object.values(props.statusCounts).reduce((a, b) => a + b, 0)
             </div>
 
             <div class="flex flex-wrap gap-2">
+                <!-- Tautan muncul hanya bila memang ada data terhapus: pintu
+                     ke halaman yang selalu kosong hanya menambah pertanyaan. -->
+                <AppButton v-if="trashedCount > 0 && can('penduduk.hapus')"
+                           href="/kependudukan/penduduk-terhapus" variant="ghost">
+                    <Trash2 class="size-4" aria-hidden="true" />
+                    Terhapus ({{ nf.format(trashedCount) }})
+                </AppButton>
                 <!-- Impor ditempatkan di sini, bukan hanya di menu samping:
                      petugas yang ingin memasukkan banyak data mencarinya di
                      halaman data penduduk, bukan di grup menu lain. -->
