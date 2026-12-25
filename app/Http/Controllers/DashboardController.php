@@ -5,7 +5,10 @@ declare(strict_types=1);
 namespace App\Http\Controllers;
 
 use App\Auth\AccessScope;
+use App\Models\User;
 use App\Services\Dashboard\DashboardService;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -23,8 +26,22 @@ use Inertia\Response;
  */
 final class DashboardController extends Controller
 {
-    public function __invoke(AccessScope $scope, DashboardService $dashboard): Response
+    public function __invoke(Request $request, AccessScope $scope, DashboardService $dashboard): Response|RedirectResponse
     {
+        /** @var User $user */
+        $user = $request->user();
+
+        /*
+         * Warga yang mendarat di sini diantar ke portalnya, bukan disuguhi
+         * dasbor desa. Pemeriksaannya ada DI RUTE, bukan hanya di tempat
+         * pengalihan setelah masuk: `redirect()->intended()` dapat membawa
+         * warga ke `/dashboard` karena ia sempat membuka tautan itu sebelum
+         * login, dan tautan lama di penanda buku tidak ikut berubah.
+         */
+        if ($user->homeRoute() !== 'dashboard') {
+            return redirect()->route($user->homeRoute());
+        }
+
         return Inertia::render('Dashboard', $dashboard->forScope($scope));
     }
 }

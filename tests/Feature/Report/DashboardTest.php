@@ -11,6 +11,7 @@ use App\Models\Region;
 use App\Models\Resident;
 use App\Models\Role;
 use App\Services\Complaint\ComplaintService;
+use App\Services\Dashboard\DashboardService;
 use App\Services\Letter\LetterRequestService;
 use App\Support\NameNormalizer;
 use App\Support\VillageTime;
@@ -55,35 +56,49 @@ final class DashboardTest extends TestCase
     /* =========================== Hak melihat ============================= */
 
     #[Test]
-    #[TestDox('Bagian yang bukan kewenangan pengguna bernilai null, bukan nol')]
-    public function bagian_tanpa_izin_bernilai_null(): void
+    #[TestDox('Warga tidak mendarat di dashboard desa, melainkan di portalnya')]
+    public function warga_dialihkan_ke_portal(): void
     {
         $warga = $this->userWithRole(Role::WARGA);
 
         $this->actingAs($warga)->get('/dashboard')
-            ->assertOk()
-            ->assertInertia(fn (AssertableInertia $page) => $page
-                ->component('Dashboard')
-                /*
-                 * Warga memegang `pengaduan.lihat` dan `surat.lihat` (matriks
-                 * RBAC "C,R*"), jadi kartunya memang ada — dan isinya terbatas
-                 * pada miliknya sendiri lewat lingkup repository.
-                 *
-                 * Yang TIDAK ia pegang adalah `laporan.lihat` dan
-                 * `statistik.lihat`: angka kinerja desa dan komposisi penduduk
-                 * bukan haknya, dan keduanya harus null — bukan nol persen.
-                 */
-                ->where('tren', null)
-                ->where('komposisi', null)
-                ->where('perlu_tindakan', null)
-                /*
-                 * Daftar pengaduan terbuka juga null: setiap barisnya
-                 * menautkan ke layar PETUGAS, yang sejak Sprint 7 menolak
-                 * pengguna berlingkup keluarga. Kartu ANGKA-nya tetap ada —
-                 * "berapa pengaduan saya yang masih terbuka" sah baginya.
-                 */
-                ->where('pengaduan_terbuka', null)
-                ->has('pengaduan'));
+            ->assertRedirect(route('warga.beranda'));
+    }
+
+    #[Test]
+    #[TestDox('Bagian yang bukan kewenangan pengguna bernilai null, bukan nol')]
+    public function bagian_tanpa_izin_bernilai_null(): void
+    {
+        /*
+         * Diuji lewat DashboardService, bukan lewat `/dashboard`: rutenya kini
+         * mengantar warga ke portalnya. Yang dijaga di sini adalah penyaringan
+         * per BAGIAN, dan itu tinggal di service — aturannya tetap berlaku
+         * untuk peran lain yang kelak memegang sebagian izin saja.
+         */
+        $warga = $this->userWithRole(Role::WARGA);
+        $data = app(DashboardService::class)->forScope(AccessScope::forUser($warga));
+
+        /*
+         * Warga memegang `pengaduan.lihat` dan `surat.lihat` (matriks RBAC
+         * "C,R*"), jadi kartunya memang ada — dan isinya terbatas pada
+         * miliknya sendiri lewat lingkup repository.
+         *
+         * Yang TIDAK ia pegang adalah `laporan.lihat` dan `statistik.lihat`:
+         * angka kinerja desa dan komposisi penduduk bukan haknya, dan
+         * keduanya harus null — bukan nol persen.
+         */
+        $this->assertNull($data['tren']);
+        $this->assertNull($data['komposisi']);
+        $this->assertNull($data['perlu_tindakan']);
+
+        /*
+         * Daftar pengaduan terbuka juga null: setiap barisnya menautkan ke
+         * layar PETUGAS, yang sejak Sprint 7 menolak pengguna berlingkup
+         * keluarga. Kartu ANGKA-nya tetap ada — "berapa pengaduan saya yang
+         * masih terbuka" sah baginya.
+         */
+        $this->assertNull($data['pengaduan_terbuka']);
+        $this->assertArrayHasKey('pengaduan', $data);
     }
 
     #[Test]

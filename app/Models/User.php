@@ -172,6 +172,21 @@ final class User extends Authenticatable implements AuthenticatableContract
         return $this->status === self::STATUS_ACTIVE;
     }
 
+    /**
+     * Layar beranda setelah masuk — satu tempat, karena jawabannya dipakai
+     * oleh LoginController, TwoFactorController, dan DashboardController.
+     *
+     * Warga TIDAK pernah mendarat di `/dashboard`: dasbor itu disusun untuk
+     * pekerjaan seluruh desa, sedangkan lingkup data warga dibatasi pada
+     * keluarganya sendiri (AccessScope::isFamilyLimited) — halamannya akan
+     * nyaris kosong dan menunya menjanjikan layar yang tidak boleh ia buka.
+     * Tempatnya adalah portal warga.
+     */
+    public function homeRoute(): string
+    {
+        return $this->hasRole(Role::WARGA) ? 'warga.beranda' : 'dashboard';
+    }
+
     public function isLocked(): bool
     {
         return $this->status === self::STATUS_LOCKED

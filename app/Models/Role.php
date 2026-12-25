@@ -14,6 +14,8 @@ use Illuminate\Support\Str;
  * @property string $id
  * @property string $code
  * @property string $name
+ * @property string|null $description
+ * @property bool $is_system
  * @property-read Collection<int, Permission> $permissions
  */
 final class Role extends Model
@@ -32,6 +34,8 @@ final class Role extends Model
     public const ADMIN_DESA = 'admin_desa';
 
     public const KEPALA_DESA = 'kepala_desa';
+
+    public const SEKRETARIS_DESA = 'sekretaris_desa';
 
     public const KASI_PEMERINTAHAN = 'kasi_pemerintahan';
 
