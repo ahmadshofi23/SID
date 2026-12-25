@@ -63,8 +63,14 @@ pemasangan menampilkan rahasianya dalam bentuk teks di bawah kode QR. Salin,
 lalu:
 
 ```bash
-php artisan sid:totp --secret=WHY7WHRB6S5ZJSWYQNECX3WYF42GUZPP
+php artisan sid:totp --secret=RAHASIA_YANG_TADI_DISALIN
 ```
+
+Rahasia di atas sengaja ditulis sebagai nama pengganti, bukan contoh yang dapat
+disalin apa adanya: nilai sungguhan berbentuk base32 32 karakter, dan satu pun
+tidak boleh masuk ke repositori. Pemindai `gitleaks` di CI memperlakukan nilai
+seperti itu sebagai kebocoran — dengan benar, karena ia tidak punya cara
+membedakan contoh di dokumen dari kredensial sungguhan.
 
 Perintah ini **hanya bekerja di lingkungan lokal**. Di produksi, 2FA yang dapat
 dilewati dari shell sama saja dengan tidak ada 2FA — dan di sanalah seharusnya
