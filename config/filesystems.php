@@ -43,7 +43,25 @@ return [
         'public' => [
             'driver' => 'local',
             'root' => storage_path('app/public'),
-            'url' => rtrim(env('APP_URL', 'http://localhost'), '/').'/storage',
+            /*
+             * URL RELATIF, bukan APP_URL.'/storage'.
+             *
+             * Seluruh pemakainya adalah <img src> di halaman yang disajikan
+             * aplikasi ini sendiri (logo desa, foto perangkat, sampul berita),
+             * jadi lintasan relatif selalu menunjuk tempat yang benar. URL
+             * absolut dari APP_URL tidak: begitu APP_URL tidak sama persis
+             * dengan host yang sedang dibuka — porta berbeda saat
+             * pengembangan, `www.` yang hilang, http vs https — gambarnya
+             * menjadi lintas-asal dan DIBLOKIR oleh `img-src 'self'` pada
+             * Content-Security-Policy (App\Http\Middleware\SecurityHeaders).
+             *
+             * Bentuk kegagalannya mahal: berkas tersimpan dengan benar, tidak
+             * ada galat di log aplikasi, tidak ada pesan di layar — hanya
+             * gambar yang tidak muncul, dan satu-satunya petunjuk ada di
+             * konsol peramban. Ditemui persis begitu saat menguji unggahan
+             * logo desa.
+             */
+            'url' => '/storage',
             'visibility' => 'public',
             'throw' => false,
             'report' => false,

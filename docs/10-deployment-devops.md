@@ -180,6 +180,12 @@ Rilis (manual, tombol persetujuan)
 # Migrasi manual (bila pipeline dilewati)
 docker compose exec app php artisan migrate --force
 
+# Tautan berkas publik (logo desa, foto perangkat) — WAJIB pada pemasangan
+# baru dan setiap kali volume `storage` dibuat ulang. Tanpa ini berkasnya
+# tersimpan dengan benar tetapi setiap <img> yang menunjuknya 404: tidak ada
+# galat di log aplikasi maupun pesan di layar, hanya gambar yang hilang.
+docker compose exec app php artisan storage:link
+
 # Mode pemeliharaan
 docker compose exec app php artisan down --render=maintenance --retry=60
 docker compose exec app php artisan up

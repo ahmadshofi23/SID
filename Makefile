@@ -14,6 +14,11 @@ setup: ## Pasang dependensi & siapkan basis data pengembangan
 	@echo "Isi PII_ENCRYPTION_KEY & PII_HASH_PEPPER di .env:"
 	php artisan sid:generate-pii-keys
 	php artisan migrate --seed
+	@# Tautan public/storage -> storage/app/public. TANPA ini, logo desa dan
+	@# foto perangkat tersimpan dengan benar tetapi setiap <img> yang
+	@# menunjuknya menghasilkan 404 — tidak ada galat di log, tidak ada pesan
+	@# di layar, hanya gambar yang tidak muncul. Idempoten.
+	php artisan storage:link
 	npm run build
 
 serve: ## Jalankan server pengembangan (PHP + Vite + queue worker)

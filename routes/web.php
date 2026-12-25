@@ -3,6 +3,8 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\Admin\AuditLogController;
+use App\Http\Controllers\Admin\OfficialController;
+use App\Http\Controllers\Admin\VillageProfileController;
 use App\Http\Controllers\Auth\LoginController;
 use App\Http\Controllers\Auth\PasswordResetController;
 use App\Http\Controllers\Auth\TwoFactorController;
@@ -595,6 +597,59 @@ Route::middleware('auth')->group(function (): void {
         Route::post('{id}/aktif', [LetterTypeController::class, 'toggle'])
             ->middleware('izin:jenis_surat.kelola')->name('jenis-surat.toggle');
     });
+
+    /* ------------- Perangkat desa & identitas desa (Sprint 8) ----------
+     | Yang membuat kedua layar ini ada: struktur organisasi di portal dan
+     | nama desa pada kop surat sebelumnya hanya dapat diubah lewat seeder —
+     | yaitu dengan memanggil pengembang untuk data yang berubah setiap kali
+     | desa berganti perangkat (FR-PRT-01, NFR-MNT-05).
+     |
+     | `perangkat.kelola` hanya dipegang Admin Desa: daftar ini menentukan
+     | siapa yang berwenang menandatangani surat desa.
+     |
+     | Identitas desa memakai DUA izin berbeda pada rute yang berbeda —
+     | `pengaturan.lihat` untuk membaca (Kepala Desa & Pengawas berhenti di
+     | sini) dan `pengaturan.ubah` untuk menyimpan.
+     */
+    Route::prefix('pengaturan/perangkat')
+        ->middleware('izin:perangkat.kelola')
+        ->group(function (): void {
+            Route::get('/', [OfficialController::class, 'index'])
+                ->name('perangkat.index');
+            /*
+             * `tambah` dan `urutan` didaftarkan SEBELUM `{id}/ubah` agar
+             * keduanya tidak pernah ditafsirkan sebagai id perangkat.
+             */
+            Route::get('tambah', [OfficialController::class, 'create'])
+                ->name('perangkat.create');
+            Route::post('urutan', [OfficialController::class, 'reorder'])
+                ->name('perangkat.reorder');
+            Route::post('/', [OfficialController::class, 'store'])
+                ->name('perangkat.store');
+            /*
+             * Pratinjau gambar tanda tangan: berizin `perangkat.kelola` sama
+             * seperti layar perangkat, dan setiap penampilannya tercatat di
+             * audit log. Gambar ini tidak pernah disajikan dari disk publik.
+             */
+            Route::get('{id}/tanda-tangan', [OfficialController::class, 'signature'])
+                ->name('perangkat.tanda-tangan');
+            Route::get('{id}/ubah', [OfficialController::class, 'edit'])
+                ->name('perangkat.edit');
+            // POST, bukan PUT: unggahan multipart tidak terkirim lewat PUT di PHP.
+            Route::post('{id}', [OfficialController::class, 'update'])
+                ->name('perangkat.update');
+            Route::delete('{id}', [OfficialController::class, 'destroy'])
+                ->name('perangkat.destroy');
+        });
+
+    Route::get('pengaturan/profil-desa', [VillageProfileController::class, 'edit'])
+        ->middleware('izin:pengaturan.lihat')->name('profil-desa.edit');
+    Route::post('pengaturan/profil-desa', [VillageProfileController::class, 'update'])
+        ->middleware('izin:pengaturan.ubah')->name('profil-desa.update');
+    // Pratinjau stempel: gambar privat, setiap penampilannya tercatat.
+    Route::get('pengaturan/profil-desa/stempel', [VillageProfileController::class, 'stamp'])
+        ->middleware('izin:pengaturan.lihat')->name('profil-desa.stempel');
+
 
     /*
      * Log Aktivitas — FR-ADM-05.

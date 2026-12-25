@@ -154,6 +154,18 @@ const groups = computed<NavGroup[]>(() => [
     {
         label: 'Pengaturan',
         items: [
+            /*
+             * Identitas desa lebih dulu, lalu perangkat desa: keduanya adalah
+             * data yang ditanyakan pertama kali saat sistem baru dipasang, dan
+             * sebelum ada layar ini satu-satunya cara mengisinya adalah
+             * menjalankan seeder.
+             */
+            { label: 'Profil Desa', route: '/pengaturan/profil-desa',
+              pattern: '/pengaturan/profil-desa', icon: Landmark,
+              show: can('pengaturan.lihat') },
+            { label: 'Perangkat Desa', route: '/pengaturan/perangkat',
+              pattern: '/pengaturan/perangkat', icon: BookUser,
+              show: can('perangkat.kelola') },
             { label: 'Verifikasi Warga', route: '/pengaturan/verifikasi-warga',
               pattern: '/pengaturan/verifikasi-warga', icon: UserCheck,
               show: can('pengguna.verifikasi') },

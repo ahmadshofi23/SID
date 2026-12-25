@@ -251,6 +251,35 @@ final class PublicPortalTest extends TestCase
             'Berkas tanda tangan perangkat desa terbuka di portal publik.');
     }
 
+    #[Test]
+    #[TestDox('Foto perangkat ditunjuk dengan lintasan relatif, sehingga tidak diblokir CSP')]
+    public function foto_perangkat_memakai_lintasan_sama_asal(): void
+    {
+        Official::query()->create([
+            'name' => 'Sutarno Hadi',
+            'position' => 'Kepala Desa',
+            'position_code' => 'kepala_desa',
+            'photo_path' => 'perangkat/foto/contoh.jpg',
+            'can_sign_letter' => true,
+            'is_active' => true,
+            'sort_order' => 1,
+        ]);
+
+        $body = (string) $this->get('/profil/pemerintahan')->assertOk()->getContent();
+
+        /*
+         * `src="/storage/..."`, bukan URL absolut dari APP_URL.
+         *
+         * Begitu APP_URL tidak sama persis dengan host yang sedang dibuka —
+         * porta berbeda saat pengembangan, `www.` yang hilang, http vs https —
+         * gambar menjadi lintas-asal dan diblokir `img-src 'self'` pada
+         * Content-Security-Policy. Berkasnya tersimpan benar, tidak ada galat
+         * di log, hanya gambar yang hilang dari halaman.
+         */
+        $this->assertStringContainsString('src="/storage/perangkat/foto/contoh.jpg"', $body);
+        $this->assertStringNotContainsString('http://localhost/storage/', $body);
+    }
+
     /* ======================== Angka agregat se-desa ======================= */
 
     #[Test]
