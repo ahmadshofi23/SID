@@ -174,9 +174,10 @@ final class Letter extends Model
      * direktori di setiap sistem berkas — dibiarkan, berkasnya tersimpan di
      * tempat yang tidak diduga petugas, atau namanya terpotong.
      */
-    public function pdfFileName(): string
+    public function pdfFileName(bool $asCopy = false): string
     {
-        return 'Surat-'.str_replace(['/', '\\'], '-', $this->letter_number).'.pdf';
+        return 'Surat-'.str_replace(['/', '\\'], '-', $this->letter_number)
+            .($asCopy ? '-SALINAN' : '').'.pdf';
     }
 
     public function isExpired(): bool

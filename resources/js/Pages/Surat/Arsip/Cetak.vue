@@ -13,6 +13,9 @@ interface PrintableLetter extends IssuedLetter {
     title_on_letter: string
     rendered_html: string
     qr_svg: string
+    /* Lembar ini cetak ulang, bukan yang pertama — FR-SRT-09. Ditentukan
+       server dari print_count, bukan dari apa pun yang dikirim peramban. */
+    is_copy: boolean
 }
 
 const props = defineProps<{
@@ -129,6 +132,9 @@ function issuedLong(iso: string): string {
 
                 <p class="ml-auto text-sm text-content-tertiary">
                     Sudah dicetak {{ letter.print_count }}&times;
+                    <span v-if="letter.is_copy" class="font-medium text-content-secondary">
+                        · lembar ini bertanda SALINAN
+                    </span>
                 </p>
             </div>
 
@@ -209,6 +215,10 @@ function issuedLong(iso: string): string {
             <!-- Tanda air pembatalan: surat yang dibatalkan tetap dapat dicetak
                  untuk keperluan arsip, tetapi TIDAK BOLEH tampak sah. -->
             <p v-if="letter.status === 'dibatalkan'" class="letter-void">DIBATALKAN</p>
+            <!-- Cetak ulang ditandai di sini juga, bukan hanya pada PDF:
+                 kalau tidak, cara termudah memperoleh lembar "asli" kedua
+                 adalah mencetak dari halaman ini (FR-SRT-09). -->
+            <p v-else-if="letter.is_copy" class="letter-copy">SALINAN</p>
 
             <div class="letter-body">
                 <div class="mb-6 text-center">
@@ -299,6 +309,20 @@ export default { name: 'CetakSurat' }
     font-size: 72pt;
     font-weight: bold;
     color: rgb(220 38 38 / 0.18);
+    transform: rotate(-24deg);
+    pointer-events: none;
+    letter-spacing: 0.1em;
+}
+
+/* Bentuknya sama dengan .letter-void, warnanya kelabu: salinan bukan surat
+   cacat, ia hanya bukan lembar pertama. */
+.letter-copy {
+    position: absolute;
+    inset: 40% 0 auto 0;
+    text-align: center;
+    font-size: 72pt;
+    font-weight: bold;
+    color: rgb(71 85 105 / 0.16);
     transform: rotate(-24deg);
     pointer-events: none;
     letter-spacing: 0.1em;

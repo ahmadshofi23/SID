@@ -218,6 +218,67 @@ final class LetterPdfTest extends TestCase
             ->assertForbidden();
     }
 
+    /*
+     * REGRESI SPRINT 7, dan inilah sebabnya ia diuji dari dua sisi sekaligus.
+     *
+     * Middleware `petugas` dipasang pada seluruh kelompok `/surat/*` untuk
+     * menutup layar antrean dari warga — dan ikut menutup tombol "Unduh surat
+     * (PDF)" di portal warga, padahal docs/07 §6.1 dan E2E-01 menjanjikan
+     * warga mengunduh sendiri suratnya. Menguji unduhannya saja akan menggoda
+     * orang berikutnya mengembalikan rutenya ke dalam kelompok petugas; kedua
+     * sisi diperiksa di satu uji supaya perbaikan yang salah arah tertangkap.
+     */
+    #[Test]
+    #[TestDox('Warga mengunduh suratnya sendiri, tetapi layar antrean petugas tetap tertutup baginya')]
+    public function warga_mengunduh_suratnya_sendiri(): void
+    {
+        $letter = $this->issueLetter('3201010101800407', 'Pemohon Warga');
+        $warga = $this->userWithRole(Role::WARGA, residentId: $letter->request->resident_id);
+
+        $this->actingAs($warga)
+            ->get("/surat/arsip/{$letter->id}/pdf")
+            ->assertOk()
+            ->assertHeader('content-type', 'application/pdf');
+
+        $this->actingAs($warga)->get('/surat/arsip')->assertForbidden();
+        $this->actingAs($warga)->get('/surat/'.$letter->request_id)->assertForbidden();
+    }
+
+    #[Test]
+    #[TestDox('Surat keluarga lain tetap 404 bagi warga, bukan 403')]
+    public function warga_tidak_dapat_mengunduh_surat_keluarga_lain(): void
+    {
+        $letter = $this->issueLetter('3201010101800408', 'Pemohon Keluarga Ini');
+
+        $keluargaLain = new Family;
+        $keluargaLain->setKkNumber('3201010000009502');
+        $keluargaLain->forceFill([
+            'region_id' => $this->rt->id, 'address' => 'Jl. PDF 2',
+        ])->save();
+
+        $orangLain = new Resident;
+        $orangLain->setNik('3201010101800409');
+        $orangLain->forceFill([
+            'family_id' => $keluargaLain->id,
+            'region_id' => $this->rt->id,
+            'full_name' => 'Warga Keluarga Lain',
+            'full_name_norm' => NameNormalizer::normalize('Warga Keluarga Lain'),
+            'birth_place' => 'Sukamaju',
+            'birth_date' => '1990-01-01',
+            'gender' => 'L',
+            'religion_code' => 'islam',
+            'marital_status_code' => 'kawin',
+            'occupation_code' => 'petani',
+            'family_relation_code' => 'kepala_keluarga',
+            'citizenship' => 'WNI',
+            'status' => Resident::STATUS_ACTIVE,
+        ])->save();
+
+        $this->actingAs($this->userWithRole(Role::WARGA, residentId: $orangLain->id))
+            ->get("/surat/arsip/{$letter->id}/pdf")
+            ->assertNotFound();
+    }
+
     /* ===================== Kegagalan render ===================== */
 
     #[Test]

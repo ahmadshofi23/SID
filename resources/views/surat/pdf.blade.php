@@ -112,8 +112,78 @@
     }
     .sign-block { text-align: center; }
     .sign-block p { margin: 0; }
-    .sign-space { height: 20mm; }
+
+    /*
+     * Ruang tanda tangan: tingginya TETAP 20mm, ada gambar maupun tidak.
+     *
+     * Itu yang membuat baris nama jatuh di tempat yang sama persis pada
+     * surat yang ditandatangani basah dan yang bergambar — dan karena
+     * halaman cetak di layar (Cetak.vue) memakai jarak yang sama, ketiganya
+     * tetap sebaris. Gambar diletakkan DI DALAM ruang itu dengan posisi
+     * absolut, bukan mendorongnya.
+     */
+    .sign-space { height: 20mm; position: relative; }
+
+    .sign-space img {
+        position: absolute;
+        left: 50%;
+        transform: translateX(-50%);
+        object-fit: contain;
+    }
+
+    /* Tanda tangan: tinggi penuh ruangnya, di atas stempel. */
+    .sign-space .signature { top: 0; height: 20mm; max-width: 55mm; z-index: 2; }
+
+    /*
+     * Stempel digeser ke KIRI dan sedikit ke bawah sehingga menindih tepi
+     * tanda tangan — begitulah stempel dibubuhkan di atas kertas, dan
+     * stempel yang duduk rapi di sebelahnya justru terbaca sebagai tempelan.
+     * Dibuat tembus pandang sebagian supaya goresan tanda tangan di bawahnya
+     * tetap terlihat, seperti tinta stempel yang sebenarnya.
+     */
+    .sign-space .stamp {
+        /*
+         * Tingginya DITAHAN di dalam ruang 20mm, bukan dibiarkan melebihi.
+         * Stempel yang lebih tinggi dari ruangnya akan menindih baris nama
+         * di bawahnya — dan nama penanda tangan adalah satu-satunya bagian
+         * blok ini yang wajib terbaca jelas.
+         */
+        top: 0;
+        margin-left: -15mm;
+        height: 20mm;
+        max-width: 32mm;
+        opacity: 0.75;
+        z-index: 1;
+    }
+
     .sign-name { font-weight: bold; text-decoration: underline; }
+
+    /*
+     * Tanda air SALINAN — FR-SRT-09.
+     *
+     * Bentuknya sama dengan tanda air DIBATALKAN dan sengaja demikian:
+     * keduanya menjawab pertanyaan yang sama bagi orang yang memegang
+     * kertasnya, yaitu "apakah lembar ini yang asli". Warnanya kelabu, bukan
+     * merah: salinan bukan surat cacat, ia hanya bukan lembar pertama.
+     */
+    .letter-copy {
+        position: absolute;
+        left: 0; right: 0; top: 40%;
+        text-align: center;
+        font-size: 72pt;
+        font-weight: bold;
+        color: rgba(71, 85, 105, 0.16);
+        transform: rotate(-24deg);
+        letter-spacing: 0.1em;
+    }
+
+    .copy-note {
+        position: absolute;
+        left: 20mm; right: 20mm; bottom: 8mm;
+        text-align: center;
+        font-size: 8pt;
+        color: #475569;
+    }
 </style>
 </head>
 <body>
@@ -146,6 +216,10 @@
 
     @if ($letter->status === \App\Models\Letter::STATUS_CANCELLED)
         <p class="letter-void">DIBATALKAN</p>
+    @elseif ($isCopy)
+        {{-- Hanya salah satu: lembar batal yang juga bertulis SALINAN
+             membuat dua pernyataan bertumpuk yang tidak terbaca keduanya. --}}
+        <p class="letter-copy">SALINAN</p>
     @endif
 
     <div class="letter-body">
@@ -177,10 +251,36 @@
         <div class="sign-block">
             <p>{{ $village->name }}, {{ $issuedLong }}</p>
             <p>{{ $letter->signer_position }} {{ $village->name }}</p>
-            <div class="sign-space"></div>
+            <div class="sign-space">
+                {{-- Stempel lebih dahulu di markah, tanda tangan sesudahnya:
+                     urutannya menentukan mana yang di atas bila peramban
+                     mengabaikan z-index. --}}
+                @if ($stampDataUri !== null)
+                    <img class="stamp" src="{{ $stampDataUri }}" alt="">
+                @endif
+                @if ($signatureDataUri !== null)
+                    <img class="signature" src="{{ $signatureDataUri }}" alt="">
+                @endif
+            </div>
             <p class="sign-name">{{ $letter->signer_name }}</p>
         </div>
     </footer>
+
+    @if ($isCopy && $letter->status !== \App\Models\Letter::STATUS_CANCELLED)
+        {{--
+          Keterangan kecil di kaki lembar, selain tanda air.
+
+          Tanda air besar memberi tahu dalam sekilas pandang; baris ini
+          memberi tahu PETUGAS YANG MENERIMA surat apa artinya — bahwa
+          lembar ini sah isinya dan dapat diperiksa lewat QR yang sama,
+          hanya bukan lembar yang pertama dicetak. Tanpa kalimat itu,
+          sebagian penerima menolak salinan sebagai "bukan asli".
+        --}}
+        <p class="copy-note">
+            Lembar ini salinan cetak ulang. Keasliannya dapat diperiksa dengan
+            kode verifikasi yang sama seperti surat aslinya.
+        </p>
+    @endif
 </article>
 </body>
 </html>

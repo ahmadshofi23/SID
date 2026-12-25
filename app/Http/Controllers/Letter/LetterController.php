@@ -92,11 +92,18 @@ final class LetterController extends Controller
          * increment() juga melewati guard `updating` di model Letter —
          * itu disengaja, print_count termasuk MUTABLE_AFTER_ISSUE.
          */
+        /*
+         * Lembar keberapa DITENTUKAN SEBELUM penghitungnya naik: cetakan
+         * pertama adalah surat asli, sesudahnya salinan (FR-SRT-09).
+         */
+        $asCopy = $letter->print_count >= 1;
+
         $letter->increment('print_count');
 
         $audit->log('letter.printed', $letter, context: [
             'nomor_surat' => $letter->letter_number,
             'cetakan_ke' => $letter->print_count,
+            'salinan' => $asCopy,
         ]);
 
         $village = VillageProfile::current();
@@ -114,6 +121,21 @@ final class LetterController extends Controller
                  * sama dipakai di PDF (LetterPdfDocument).
                  */
                 'qr_svg' => $qr->svg($letter->verification_code),
+                /*
+                 * Halaman ini adalah jalur cadangan ketika PDF gagal dirender
+                 * (KEP-013), dan tetap harus menandai cetak ulang — kalau
+                 * tidak, cara termudah memperoleh lembar "asli" kedua adalah
+                 * mencetak dari sini.
+                 *
+                 * Gambar tanda tangan & stempel SENGAJA tidak ikut ke layar
+                 * ini. Keduanya disimpan di disk privat tanpa URL
+                 * (PrivateImageStore), dan menanamkannya sebagai data URI
+                 * akan menambah ratusan kilobita ke muatan halaman yang
+                 * dibatasi docs/07 §8. Jalur cadangan memang menghasilkan
+                 * lembar untuk ditandatangani dan distempel dengan tangan,
+                 * persis seperti sebelum sistem ini ada.
+                 */
+                'is_copy' => $asCopy,
                 /*
                  * `snapshot` TIDAK dikirim ke peramban.
                  *

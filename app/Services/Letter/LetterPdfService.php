@@ -73,6 +73,54 @@ final class LetterPdfService
     }
 
     /**
+     * Render (sekali) lembar SALINAN bertanda air — FR-SRT-09.
+     *
+     * MENGAPA BERKAS TERSENDIRI, BUKAN TANDA AIR YANG DITEMPEL SAAT UNDUH
+     * -------------------------------------------------------------------
+     * `pdf_path` adalah ARSIP: hash-nya disimpan sebagai bukti isi surat
+     * (ADR-003), dan menimpanya dengan versi bertanda air akan membuat
+     * `pdf_hash` berbohong tentang berkas yang ia sidik jari. Salinan karena
+     * itu hidup sebagai berkas kedua di sebelahnya, dan arsipnya tidak pernah
+     * disentuh.
+     *
+     * DIRENDER MALAS, bukan bersamaan dengan aslinya saat surat terbit:
+     * sebagian besar surat tidak pernah dicetak ulang, dan merender dua PDF
+     * untuk setiap surat berarti menggandakan pekerjaan terberat dalam
+     * penerbitan demi berkas yang kemungkinan besar tidak akan dibuka.
+     * Setelah sekali dirender ia dipakai ulang, jadi cetak ulang berikutnya
+     * tidak menunggu Chromium lagi.
+     *
+     * Lintasannya TIDAK disimpan di basis data: ia dapat dihitung dari id
+     * surat, dan keberadaan berkasnya di disk sudah menjawab "sudah pernah
+     * dirender atau belum" tanpa kolom yang dapat berbeda dengan kenyataan.
+     *
+     * @throws PdfRenderException
+     */
+    public function renderCopy(Letter $letter): string
+    {
+        $path = $this->copyPathFor($letter);
+
+        if ($this->disk()->exists($path)) {
+            return $path;
+        }
+
+        $pdf = $this->renderer->render(
+            $this->document->build($letter, asCopy: true),
+            PdfPaper::fromConfig(),
+        );
+
+        $this->disk()->put($path, $pdf);
+
+        $this->audit->log('letter.pdf_copy_rendered', $letter, context: [
+            'nomor_surat' => $letter->letter_number,
+            'driver' => $this->renderer->name(),
+            'ukuran_bita' => strlen($pdf),
+        ]);
+
+        return $path;
+    }
+
+    /**
      * Catat kegagalan agar TERLIHAT PETUGAS.
      *
      * Surat yang PDF-nya gagal dirender tidak boleh menggantung di status
@@ -114,6 +162,12 @@ final class LetterPdfService
     public function pathFor(Letter $letter): string
     {
         return 'surat/'.$letter->issued_year.'/'.$letter->id.'.pdf';
+    }
+
+    /** Lembar salinan, bersebelahan dengan arsip aslinya. */
+    public function copyPathFor(Letter $letter): string
+    {
+        return 'surat/'.$letter->issued_year.'/'.$letter->id.'-salinan.pdf';
     }
 
     public function disk(): Filesystem

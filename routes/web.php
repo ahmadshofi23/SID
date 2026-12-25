@@ -321,6 +321,27 @@ Route::middleware('auth')->group(function (): void {
      | Jalur warga TIDAK berubah: ia tetap mengajukan dan memantau lewat
      | `/warga/*`, yang dijaga middleware `warga`. Lihat EnsureStaffQueue.
      */
+    /*
+     * Unduhan PDF surat — SATU-SATUNYA rute `/surat/*` yang juga milik warga.
+     *
+     * Sengaja didaftarkan DI LUAR middleware `petugas` di bawah ini. Sprint 7
+     * memasang `petugas` pada seluruh kelompok persuratan untuk menutup
+     * kebocoran layar antrean, dan ikut menutup tombol "Unduh surat (PDF)" di
+     * portal warga — padahal docs/07 §6.1 dan E2E-01 justru menjanjikan warga
+     * mengunduh sendiri suratnya. Yang disembunyikan dari warga adalah LAYAR
+     * PETUGAS beserta catatan internalnya, bukan surat atas namanya sendiri.
+     *
+     * Tetap satu rute untuk petugas dan warga: lingkupnya diperiksa pada
+     * setiap permintaan lewat LetterRepository (keluarga sendiri → 404 bagi
+     * surat keluarga lain), jadi tidak ada URL pra-tanda-tangan yang beredar
+     * lepas dari pemeriksaan itu, dan tidak ada jalur kedua yang harus ikut
+     * disesuaikan setiap kali aturan aksesnya berubah.
+     *
+     * Didaftarkan sebelum kelompoknya agar tidak tertutup rute `surat/{id}`.
+     */
+    Route::get('surat/arsip/{id}/pdf', [LetterPdfController::class, 'download'])
+        ->middleware('izin:surat.lihat')->name('surat.pdf');
+
     Route::prefix('surat')->middleware('petugas')->group(function (): void {
 
         // Antrean & pemrosesan pengajuan
@@ -340,11 +361,8 @@ Route::middleware('auth')->group(function (): void {
         Route::post('arsip/{id}/batalkan', [LetterController::class, 'cancel'])
             ->middleware('izin:surat.batalkan')->name('surat.batalkan');
 
-        // Unduhan PDF (Sprint 5). Lingkup wilayah/keluarga diperiksa di
-        // setiap permintaan lewat LetterRepository — tidak ada URL
-        // pra-tanda-tangan yang dapat beredar lepas dari pemeriksaan itu.
-        Route::get('arsip/{id}/pdf', [LetterPdfController::class, 'download'])
-            ->middleware('izin:surat.lihat')->name('surat.pdf');
+        // Mengulang perenderan yang gagal adalah pekerjaan petugas; warga
+        // hanya mengunduh hasilnya (rute `surat.pdf` di atas kelompok ini).
         Route::post('arsip/{id}/pdf/ulangi', [LetterPdfController::class, 'retry'])
             ->middleware('izin:surat.lihat')->name('surat.pdf-ulangi');
 
@@ -414,10 +432,11 @@ Route::middleware('auth')->group(function (): void {
      | TIDAK ditegakkan di sini melainkan di lapis repository — pengajuan
      | keluarga lain tidak terlihat, sehingga menjadi 404 dengan sendirinya.
      |
-     | Unduhan surat memakai rute arsip yang sudah ada (`surat.pdf`):
-     | LetterRepository berlingkup keluarga dan peran `warga` memegang
-     | `surat.lihat`, jadi rute kedua hanya akan menjadi jalur kedua yang
-     | harus ikut diperiksa setiap kali aturan aksesnya berubah.
+     | Unduhan surat memakai rute arsip yang sudah ada (`surat.pdf`), yang
+     | karena itu didaftarkan di luar middleware `petugas` — lihat catatan di
+     | rutenya. LetterRepository berlingkup keluarga dan peran `warga`
+     | memegang `surat.lihat`, jadi rute kedua hanya akan menjadi jalur kedua
+     | yang harus ikut diperiksa setiap kali aturan aksesnya berubah.
      */
     Route::get('warga/belum-aktif', [WargaController::class, 'belumAktif'])
         ->name('warga.belum-aktif');
