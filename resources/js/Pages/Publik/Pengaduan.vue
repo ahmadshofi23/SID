@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { Landmark, Megaphone, ShieldOff, Send } from '@lucide/vue'
+import { Megaphone, ShieldOff, Send } from '@lucide/vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import TextField from '@/Components/TextField.vue'
 import TextareaField from '@/Components/TextareaField.vue'
 import SelectField from '@/Components/SelectField.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppAlert from '@/Components/AppAlert.vue'
+import PhotoUploadField from '@/Components/PhotoUploadField.vue'
 import { usePageData } from '@/composables/usePage'
 
 const props = defineProps<{
@@ -26,6 +28,7 @@ const form = useForm({
     reporter_phone: props.pelapor?.phone ?? '',
     region_id: '',
     location_text: '',
+    foto: [] as File[],
 })
 
 /*
@@ -137,6 +140,22 @@ const anonimTerpilih = computed(() => form.is_anonymous === true)
                             maxlength="255"
                             :error="form.errors.location_text"
                         />
+
+                        <!--
+                          Foto diletakkan bersama LOKASI, bukan di bagian
+                          identitas: ia menerangkan keadaan yang diadukan,
+                          bukan diri pelapor. Keterangan di bawahnya
+                          menyebutkan dua hal yang benar-benar ditanyakan
+                          warga sebelum memotret — apakah fotonya terbit di
+                          portal, dan apakah lokasi pemotretan ikut terkirim.
+                        -->
+                        <PhotoUploadField
+                            v-model="form.foto"
+                            label="Foto keadaan (opsional)"
+                            :max="3"
+                            :errors="form.errors as Record<string, string>"
+                            hint="Paling banyak 3 foto, masing-masing maksimal 2 MB. Foto hanya dilihat petugas desa — tidak terbit di portal. Penanda lokasi di dalam berkas foto dihapus sebelum disimpan."
+                        />
                     </fieldset>
 
                     <!-- ============ Identitas pelapor ============ -->
@@ -227,7 +246,7 @@ const anonimTerpilih = computed(() => form.is_anonymous === true)
                         Kembali ke panel
                     </Link>
                     <Link v-else href="/" class="hover:text-content-secondary">
-                        <Landmark class="mr-1 inline size-3" aria-hidden="true" />
+                        <LambangDesa class="mr-1 inline size-3" />
                         Beranda Desa {{ village.name }}
                     </Link>
                 </p>

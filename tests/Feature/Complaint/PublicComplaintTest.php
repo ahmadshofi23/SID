@@ -331,17 +331,40 @@ final class PublicComplaintTest extends TestCase
          * teks templat Vue tidak pernah muncul di balasan yang dilihat uji.
          *
          * Ujinya lemah dengan sadar, dan tetap berharga: yang dijaganya bukan
-         * tata letak melainkan agar kalimat itu tidak terhapus tanpa sengaja.
-         * Pengaduan anonim tidak akan pernah muncul di daftar ini — itu
-         * konsekuensi langsung RULE-09 — dan tanpa penjelasannya, warga yang
-         * melapor anonim lalu membuka halaman ini akan menyimpulkan laporannya
-         * hilang dan berhenti memakai kanal pengaduan sama sekali.
+         * tata letak melainkan agar penjelasannya tidak terhapus tanpa
+         * sengaja. Dua keadaan membuat pengaduan tidak pernah muncul di
+         * daftar ini, dan gejalanya bagi warga sama persis — "laporan saya
+         * hilang" — padahal sebabnya berbeda:
+         *
+         *   1. ANONIM, konsekuensi langsung RULE-09.
+         *   2. DIKIRIM SAAT BELUM MASUK: formulir pengaduan sengaja terbuka
+         *      bagi umum (FR-PGD-01), dan pengaduan tanpa sesi tidak memiliki
+         *      pemilik akun yang dapat ditautkan menyusul.
+         *
+         * KEDUANYA diperiksa, bukan hanya yang pertama. Sebelumnya uji ini
+         * menuntut satu kalimat utuh ("Pengaduan anonim tidak tampil di
+         * sini"); ketika halamannya diperluas untuk menyebut keadaan kedua,
+         * judulnya berubah dan uji ini gagal walau penjelasannya justru
+         * menjadi lebih lengkap. Yang dijaga sekarang adalah kedua gagasannya,
+         * bukan susunan katanya.
          */
+        $komponen = (string) file_get_contents(
+            resource_path('js/Pages/Warga/Pengaduan/Index.vue')
+        );
+
         $this->assertStringContainsString(
-            'Pengaduan anonim tidak tampil di sini',
-            (string) file_get_contents(resource_path('js/Pages/Warga/Pengaduan/Index.vue')),
-            'Peringatan tentang pengaduan anonim hilang dari halaman "Pengaduan Saya". '
+            'Pengaduan anonim',
+            $komponen,
+            'Penjelasan tentang pengaduan ANONIM hilang dari halaman "Pengaduan Saya". '
             .'Tanpa itu, warga yang melapor anonim akan menyangka laporannya hilang.'
+        );
+
+        $this->assertStringContainsString(
+            'sebelum Anda masuk',
+            $komponen,
+            'Penjelasan tentang pengaduan yang DIKIRIM SEBELUM MASUK hilang dari '
+            .'halaman "Pengaduan Saya". Warga yang menuliskan namanya pada formulir '
+            .'publik akan menyangka laporannya hilang.'
         );
 
         // Pengaduan orang lain: 404, bukan 403 (docs/06 §4).

@@ -1,8 +1,9 @@
 <script setup lang="ts">
 import { computed } from 'vue'
-import { Head, Link, useForm } from '@inertiajs/vue3'
+import { Head, Link, router, useForm } from '@inertiajs/vue3'
 import {
     ArrowLeft, Clock, ShieldOff, MapPin, Phone, EyeOff, Globe, TriangleAlert,
+    Image as ImageIcon, X,
 } from '@lucide/vue'
 import AppLayout from '@/Layouts/AppLayout.vue'
 import AppButton from '@/Components/AppButton.vue'
@@ -10,6 +11,7 @@ import AppAlert from '@/Components/AppAlert.vue'
 import SelectField from '@/Components/SelectField.vue'
 import TextareaField from '@/Components/TextareaField.vue'
 import ComplaintStatusBadge from '@/Components/ComplaintStatusBadge.vue'
+import PhotoUploadField from '@/Components/PhotoUploadField.vue'
 import type { ComplaintDetail, ComplaintStatus, Option } from '@/types'
 
 const props = defineProps<{
@@ -21,7 +23,7 @@ const props = defineProps<{
 
 const statusForm = useForm({ status: '' as ComplaintStatus | '', note: '' })
 const assignForm = useForm({ assigned_to: props.pengaduan.assigned_to ?? '', note: '' })
-const followUpForm = useForm({ note: '', is_visible_to_reporter: true })
+const followUpForm = useForm({ note: '', is_visible_to_reporter: true, bukti: [] as File[] })
 
 const transisi = computed<Record<string, string>>(() =>
     Object.fromEntries(
@@ -65,6 +67,18 @@ function kirimTindakLanjut(): void {
 }
 
 const terbitForm = useForm({ is_published: false })
+
+/*
+ * Hanya foto BUKTI yang dapat dihapus; foto dari pelapor ditolak server
+ * (ComplaintAttachmentService::deleteEvidence). Petugas yang dapat menghapus
+ * foto pelapor dapat menghilangkan satu-satunya bukti bahwa sesuatu pernah
+ * dilaporkan — dan ia mungkin pihak yang diadukan.
+ */
+function hapusBukti(id: string): void {
+    router.delete(`/pengaduan/antrean/${props.pengaduan.id}/foto/${id}`, {
+        preserveScroll: true,
+    })
+}
 
 function ubahTerbit(nilai: boolean): void {
     terbitForm.is_published = nilai
@@ -182,6 +196,37 @@ function ubahTerbit(nilai: boolean): void {
                     </p>
                 </section>
 
+                <!-- ================= Foto dari pelapor ================= -->
+                <!--
+                  Ditempatkan SEBELUM riwayat dan sesudah isi laporan: foto
+                  adalah bagian dari laporan itu sendiri (FR-PGD-01), bukan
+                  lampiran administratif. Petugas yang menilai "jalan rusak
+                  sebelah mana" membacanya bersama teksnya.
+                -->
+                <section v-if="pengaduan.photos.length" class="card p-5"
+                         aria-label="Foto dari pelapor">
+                    <h2 class="mb-1 flex items-center gap-2 font-semibold">
+                        <ImageIcon class="size-4 text-content-tertiary" aria-hidden="true" />
+                        Foto dari pelapor ({{ pengaduan.photos.length }})
+                    </h2>
+                    <p class="mb-3 text-sm text-content-tertiary">
+                        Hanya terlihat petugas. Tidak ikut terbit ke portal, dan penanda
+                        lokasi di dalam berkasnya sudah dihapus saat diunggah.
+                    </p>
+                    <ul class="flex flex-wrap gap-3">
+                        <li v-for="foto in pengaduan.photos" :key="foto.id">
+                            <!-- Tautan biasa ke rute berizin: berkasnya di disk
+                                 privat dan tidak punya URL sendiri. -->
+                            <a :href="foto.url" target="_blank" rel="noopener" :title="foto.name">
+                                <img :src="foto.url" :alt="foto.name"
+                                     class="size-28 rounded-lg border border-line object-cover
+                                            transition-opacity hover:opacity-90">
+                            </a>
+                            <p class="mt-1 w-28 truncate text-xs text-content-tertiary">{{ foto.size }}</p>
+                        </li>
+                    </ul>
+                </section>
+
                 <!-- ================= Riwayat ================= -->
                 <section class="card p-5" aria-label="Riwayat tindak lanjut">
                     <h2 class="mb-3 flex items-center gap-2 font-semibold">
@@ -213,6 +258,26 @@ function ubahTerbit(nilai: boolean): void {
                                 {{ step.at }}<span v-if="step.actor_name"> · {{ step.actor_name }}</span>
                             </p>
                             <p class="mt-1 whitespace-pre-line text-content-secondary">{{ step.note }}</p>
+
+                            <ul v-if="step.photos.length" class="mt-2 flex flex-wrap gap-2">
+                                <li v-for="foto in step.photos" :key="foto.id" class="relative">
+                                    <a :href="foto.url" target="_blank" rel="noopener" :title="foto.name">
+                                        <img :src="foto.url" :alt="foto.name"
+                                             class="size-20 rounded-lg border border-line object-cover">
+                                    </a>
+                                    <button
+                                        v-if="izin.tindaklanjut"
+                                        type="button"
+                                        class="absolute -right-2 -top-2 flex size-6 items-center justify-center
+                                               rounded-full border border-line bg-surface text-content-secondary
+                                               shadow-sm hover:bg-danger-soft hover:text-danger"
+                                        :aria-label="`Hapus foto bukti ${foto.name}`"
+                                        @click="hapusBukti(foto.id)"
+                                    >
+                                        <X class="size-3.5" aria-hidden="true" />
+                                    </button>
+                                </li>
+                            </ul>
                         </li>
                     </ol>
                 </section>
@@ -290,6 +355,15 @@ function ubahTerbit(nilai: boolean): void {
                                 </span>
                             </span>
                         </label>
+
+                        <PhotoUploadField
+                            v-model="followUpForm.bukti"
+                            label="Foto bukti (opsional)"
+                            field="bukti"
+                            :max="3"
+                            :errors="followUpForm.errors as Record<string, string>"
+                            hint="Foto hasil penanganan — FR-PGD-05. Ikut terlihat pelapor bila catatan ini ditandai dibaca pelapor."
+                        />
 
                         <AppButton type="submit" block :loading="followUpForm.processing">
                             Catat

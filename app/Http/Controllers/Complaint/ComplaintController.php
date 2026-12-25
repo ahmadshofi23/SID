@@ -8,8 +8,10 @@ use App\Auth\AccessScope;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ComplaintPresenter;
 use App\Models\Complaint;
+use App\Models\ComplaintAttachment;
 use App\Models\User;
 use App\Repositories\ComplaintRepository;
+use App\Services\Complaint\ComplaintAttachmentService;
 use App\Services\Complaint\ComplaintService;
 use App\Support\ReferenceData;
 use Illuminate\Database\Eloquent\Builder;
@@ -17,6 +19,7 @@ use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Antrean & tindak lanjut pengaduan oleh perangkat desa — UC-14, FR-PGD-03
@@ -91,7 +94,10 @@ final class ComplaintController extends Controller
 
         // findOrFail() repository: di luar lingkup -> 404, bukan 403.
         $complaint = $complaints->findOrFail($id);
-        $complaint->load(['actions', 'region:id,name,path', 'assignee:id,name']);
+        $complaint->load([
+            'actions', 'actions.attachments', 'attachments',
+            'region:id,name,path', 'assignee:id,name',
+        ]);
 
         return Inertia::render('Pengaduan/Detail', [
             'pengaduan' => ComplaintPresenter::forOfficer($complaint),
@@ -182,29 +188,114 @@ final class ComplaintController extends Controller
         Request $request,
         ComplaintRepository $complaints,
         ComplaintService $service,
+        ComplaintAttachmentService $attachments,
         AccessScope $scope,
     ): RedirectResponse {
         $this->authorize('pengaduan.tindaklanjut');
 
         $complaint = $complaints->findOrFail($id);
 
-        $validated = $request->validate([
+        $request->validate([
             'note' => ['required', 'string', 'max:5000'],
             'is_visible_to_reporter' => ['sometimes', 'boolean'],
+            'bukti' => ['sometimes', 'array', 'max:'.ComplaintAttachmentService::MAX_PER_ACTION],
+            'bukti.*' => ['file'],
         ], [
             'note.required' => 'Tuliskan tindak lanjutnya.',
         ]);
 
-        $service->addFollowUp(
+        /*
+         * Foto diperiksa SEBELUM catatannya ditulis, sama seperti pada
+         * formulir pengaduan warga: catatan tindak lanjut yang sudah
+         * terkirim ke pelapor (lewat notifikasi) tetapi kehilangan foto
+         * buktinya adalah keadaan yang tidak dapat diperbaiki petugas —
+         * riwayat tidak dapat disunting.
+         */
+        $photos = array_values($request->file('bukti') ?? []);
+
+        $attachments->assertAllValid($photos, 'bukti');
+
+        $action = $service->addFollowUp(
             $scope,
             $complaint,
-            $validated['note'],
+            (string) $request->string('note'),
             // Bawaannya TERLIHAT pelapor: catatan yang disembunyikan harus
             // selalu merupakan pilihan sadar, bukan keadaan bawaan.
-            (bool) ($validated['is_visible_to_reporter'] ?? true),
+            $request->boolean('is_visible_to_reporter', true),
         );
 
-        return back()->with('status', 'Tindak lanjut dicatat.');
+        $attachments->storeForAction($complaint, $action, $photos);
+
+        return back()->with('status', $photos === []
+            ? 'Tindak lanjut dicatat.'
+            : 'Tindak lanjut dicatat beserta '.count($photos).' foto bukti.');
+    }
+
+    /**
+     * Tampilkan satu foto pengaduan — FR-PGD-01, FR-PGD-05.
+     *
+     * Berkasnya ada di disk privat tanpa URL. Satu-satunya jalan keluarnya
+     * adalah rute ini, yang memeriksa lingkup wilayah pada setiap permintaan
+     * lewat ComplaintRepository: foto pengaduan dusun lain menghasilkan 404,
+     * bukan 403 (docs/06 §4).
+     *
+     * TIDAK dicatat di audit log, dan itu keputusan yang disengaja. Petugas
+     * membuka halaman detail pengaduan untuk bekerja, dan setiap foto di
+     * halaman itu adalah satu permintaan — mencatatnya akan menenggelamkan
+     * log aktivitas dengan baris yang tidak pernah dibaca siapa pun, sambil
+     * membuat pencarian baris yang penting menjadi lebih sulit. Yang dicatat
+     * adalah pengunggahan dan penghapusannya.
+     */
+    public function attachment(
+        string $id,
+        string $lampiran,
+        ComplaintRepository $complaints,
+        ComplaintAttachmentService $attachments,
+    ): StreamedResponse {
+        $this->authorize('pengaduan.lihat');
+
+        $complaint = $complaints->findOrFail($id);
+
+        /** @var ComplaintAttachment|null $attachment */
+        $attachment = $complaint->attachments()->whereKey($lampiran)->first();
+
+        abort_if($attachment === null, 404);
+        abort_unless($attachments->disk()->exists($attachment->path), 404);
+
+        /*
+         * Pengerasan yang sama dengan pratinjau lampiran surat: berkas
+         * unggahan yang ditampilkan pada origin aplikasi tidak boleh dapat
+         * menjalankan apa pun dengan sesi petugas, walau FileSignature sudah
+         * memastikan isinya JPG/PNG.
+         */
+        return $attachments->disk()->response($attachment->path, $attachment->original_name, [
+            'Content-Type' => $attachment->mime,
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
+        ]);
+    }
+
+    /** Hapus satu foto BUKTI — foto pelapor tidak dapat dihapus. */
+    public function deleteAttachment(
+        string $id,
+        string $lampiran,
+        ComplaintRepository $complaints,
+        ComplaintAttachmentService $attachments,
+    ): RedirectResponse {
+        $this->authorize('pengaduan.tindaklanjut');
+
+        $complaint = $complaints->findOrFail($id);
+
+        /** @var ComplaintAttachment|null $attachment */
+        $attachment = $complaint->attachments()->whereKey($lampiran)->first();
+
+        abort_if($attachment === null, 404);
+
+        $attachments->deleteEvidence($complaint, $attachment);
+
+        return back()->with('status', 'Foto bukti dihapus.');
     }
 
     /** Publikasikan ringkasan ke portal — FR-PGD-07, opt-in per kasus. */

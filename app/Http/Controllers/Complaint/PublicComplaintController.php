@@ -10,6 +10,7 @@ use App\Http\Requests\Complaint\StoreComplaintRequest;
 use App\Http\Resources\ComplaintPresenter;
 use App\Repositories\ComplaintRepository;
 use App\Services\Audit\AuditLogger;
+use App\Services\Complaint\ComplaintAttachmentService;
 use App\Services\Complaint\ComplaintService;
 use App\Services\Population\RegionService;
 use App\Support\ReferenceData;
@@ -69,9 +70,25 @@ final class PublicComplaintController extends Controller
     public function store(
         StoreComplaintRequest $request,
         ComplaintService $service,
+        ComplaintAttachmentService $attachments,
         AccessScope $scope,
     ): Response {
+        /*
+         * Foto DIPERIKSA SELURUHNYA sebelum pengaduannya dibuat.
+         *
+         * Urutan ini penting bagi warga: bila foto kedua baru ditolak setelah
+         * barisnya tersimpan, ia menerima tanda terima untuk pengaduan yang
+         * fotonya separuh — dan tidak punya satu pun layar untuk
+         * memperbaikinya, karena pengaduan yang sudah masuk tidak dapat
+         * disunting pelapor.
+         */
+        $photos = array_values($request->file('foto') ?? []);
+
+        $attachments->assertAllValid($photos);
+
         $complaint = $service->create($scope, $request->validated(), $request->ip());
+
+        $attachments->storeForComplaint($complaint, $photos);
 
         /*
          * Tanda terima dirender LANGSUNG, bukan lewat redirect.

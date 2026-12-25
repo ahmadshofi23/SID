@@ -7,6 +7,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Concerns\HasUuids;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Str;
 
@@ -56,6 +57,16 @@ final class ComplaintAction extends Model
     public function complaint(): BelongsTo
     {
         return $this->belongsTo(Complaint::class);
+    }
+
+    /**
+     * Foto bukti pada catatan ini — FR-PGD-05.
+     *
+     * @return HasMany<ComplaintAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(ComplaintAttachment::class, 'action_id')->orderBy('created_at');
     }
 
     /** @return BelongsTo<User, $this> */

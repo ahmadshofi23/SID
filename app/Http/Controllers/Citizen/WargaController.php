@@ -10,6 +10,7 @@ use App\Http\Requests\Population\StoreCorrectionRequest;
 use App\Http\Resources\ComplaintPresenter;
 use App\Http\Resources\DataCorrectionPresenter;
 use App\Http\Resources\LetterRequestPresenter;
+use App\Models\ComplaintAttachment;
 use App\Models\DataCorrectionRequest;
 use App\Models\LetterAttachment;
 use App\Models\LetterRequest;
@@ -19,6 +20,7 @@ use App\Repositories\ComplaintRepository;
 use App\Repositories\DataCorrectionRepository;
 use App\Repositories\LetterRequestRepository;
 use App\Repositories\ResidentRepository;
+use App\Services\Complaint\ComplaintAttachmentService;
 use App\Services\Letter\DynamicFormValidator;
 use App\Services\Letter\LetterAttachmentService;
 use App\Services\Letter\LetterRequestService;
@@ -32,6 +34,7 @@ use Illuminate\Http\Request;
 use Illuminate\Http\UploadedFile;
 use Inertia\Inertia;
 use Inertia\Response;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Portal warga — UC-05, FR-SRT-04, BR-10, docs/07 §2.2.
@@ -75,6 +78,26 @@ final class WargaController extends Controller
         $page = $requests->queue([
             'status' => $request->string('status')->toString(),
         ], perPage: 20);
+
+        /*
+         * `letter` dan `logs` dimuat DI SINI, bukan di repository.
+         *
+         * queue() melayani antrean petugas, yang tidak memakai keduanya;
+         * yang memakainya adalah presenter warga — nomor surat, tanggal
+         * terbit, penanda "dapat diunduh", dan riwayat waktu. Lazy loading
+         * dimatikan aplikasi-lebar, jadi tanpa baris ini daftar pengajuan
+         * warga mati 500 begitu satu suratnya terbit.
+         *
+         * Dibungkus Collection alih-alih memanggil `$page->getCollection()`:
+         * kelima repository mengembalikan KONTRAK
+         * Illuminate\Contracts\Pagination\CursorPaginator, dan getCollection()
+         * hanya ada pada kelas konkretnya. Menukar tipe kembalian repository
+         * ke kelas konkret berarti melonggarkan batas lapis yang sama di
+         * kelimanya demi satu pemanggil. Pemuatan tetap mengenai objek yang
+         * sama: koleksi ini hanya pembungkus atas instance yang sudah
+         * dipegang paginator, bukan salinannya.
+         */
+        (new Collection($page->items()))->loadMissing(['letter', 'logs']);
 
         return Inertia::render('Warga/Pengajuan/Index', [
             'pengajuan' => [
@@ -130,6 +153,18 @@ final class WargaController extends Controller
             'status' => $request->string('status')->toString(),
         ], perPage: 20);
 
+        /*
+         * Riwayat dan foto dimuat untuk SELURUH baris sekaligus.
+         *
+         * forCitizen() membaca keduanya pada setiap pengaduan; tanpa ini,
+         * daftar dua puluh pengaduan menjadi empat puluh kueri tambahan —
+         * dan daftar ini dibuka dari ponsel di jaringan desa. Dimuat di sini
+         * dan bukan di queue(), karena antrean PETUGAS memakai metode yang
+         * sama dan tidak membaca satu pun di antaranya.
+         */
+        (new EloquentCollection($page->items()))
+            ->loadMissing(['actions', 'attachments', 'actions.attachments']);
+
         return Inertia::render('Warga/Pengaduan/Index', [
             'pengaduan' => [
                 'data' => array_map(ComplaintPresenter::forCitizen(...), $page->items()),
@@ -145,10 +180,41 @@ final class WargaController extends Controller
     {
         // findOrFail() repository: pengaduan orang lain -> 404, bukan 403.
         $complaint = $complaints->findOrFail($id);
-        $complaint->load('actions');
+        $complaint->load(['actions', 'attachments', 'actions.attachments']);
 
         return Inertia::render('Warga/Pengaduan/Detail', [
             'pengaduan' => ComplaintPresenter::forCitizen($complaint),
+        ]);
+    }
+
+    /**
+     * Satu foto pengaduan miliknya sendiri — FR-PGD-01, FR-PGD-05.
+     *
+     * Dibatasi oleh lingkup yang sama dengan halaman detailnya: bagi warga,
+     * ComplaintRepository hanya mengembalikan pengaduan yang ia laporkan
+     * sendiri, sehingga foto milik orang lain menghasilkan 404 — bukan 403,
+     * yang justru akan memastikan bahwa pengaduan itu ada (docs/06 §4).
+     */
+    public function pengaduanFoto(
+        string $id,
+        string $lampiran,
+        ComplaintRepository $complaints,
+        ComplaintAttachmentService $attachments,
+    ): StreamedResponse {
+        $complaint = $complaints->findOrFail($id);
+
+        /** @var ComplaintAttachment|null $attachment */
+        $attachment = $complaint->attachments()->whereKey($lampiran)->first();
+
+        abort_if($attachment === null, 404);
+        abort_unless($attachments->disk()->exists($attachment->path), 404);
+
+        return $attachments->disk()->response($attachment->path, $attachment->original_name, [
+            'Content-Type' => $attachment->mime,
+            'Content-Disposition' => 'inline',
+            'Cache-Control' => 'no-store, private',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; sandbox",
         ]);
     }
 

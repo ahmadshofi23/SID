@@ -176,7 +176,19 @@ final class ComplaintRepository extends GuardedRepository
     public function findByTrackingCode(string $code): ?Complaint
     {
         return Complaint::query()
-            ->with(['region:id,name', 'actions' => fn ($q) => $q->where('is_visible_to_reporter', true)])
+            ->with([
+                'region:id,name',
+                'actions' => fn ($q) => $q->where('is_visible_to_reporter', true),
+                /*
+                 * Dimuat walau halaman pelacakan tidak menampilkan fotonya:
+                 * yang dikirim ke sana adalah JUMLAHNYA (lihat
+                 * ComplaintPresenter::tracking), dan menghitungnya tanpa
+                 * eager load berarti satu kueri per catatan tindak lanjut —
+                 * di halaman yang paling sering dibuka warga.
+                 */
+                'attachments',
+                'actions.attachments',
+            ])
             ->where('tracking_code', $code)
             ->first();
     }

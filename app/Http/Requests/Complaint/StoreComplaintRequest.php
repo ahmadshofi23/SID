@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Requests\Complaint;
 
+use App\Services\Complaint\ComplaintAttachmentService;
 use App\Support\ReferenceData;
 use Illuminate\Foundation\Http\FormRequest;
 use Illuminate\Validation\Rule;
@@ -62,6 +63,17 @@ final class StoreComplaintRequest extends FormRequest
             'reporter_name' => ['nullable', 'string', 'max:150'],
             'reporter_phone' => ['nullable', 'string', 'max:30'],
 
+            /*
+             * Foto keadaan yang diadukan — FR-PGD-01.
+             *
+             * Isi berkas diperiksa ComplaintAttachmentService lewat
+             * FileSignature, bukan aturan `image` Laravel: aturan itu
+             * bersandar pada basis data `magic` sistem operasi yang berbeda
+             * antara mesin pengembang dan kontainer produksi.
+             */
+            'foto' => ['sometimes', 'array', 'max:'.ComplaintAttachmentService::MAX_PER_COMPLAINT],
+            'foto.*' => ['file'],
+
             'region_id' => ['nullable', 'uuid', 'exists:regions,id'],
             'location_text' => ['nullable', 'string', 'max:255'],
             // Rentang koordinat Indonesia, dilonggarkan ke batas bumi: titik
@@ -76,6 +88,8 @@ final class StoreComplaintRequest extends FormRequest
     {
         return [
             'category_code.required' => 'Pilih kategori pengaduan.',
+            'foto.max' => 'Paling banyak '.ComplaintAttachmentService::MAX_PER_COMPLAINT
+                .' foto. Pilih yang paling jelas memperlihatkan keadaannya.',
             'category_code.in' => 'Kategori yang dipilih tidak dikenali.',
             'title.required' => 'Judul pengaduan wajib diisi.',
             /*

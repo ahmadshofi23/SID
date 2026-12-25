@@ -12,6 +12,7 @@ use App\Models\User;
 use App\Repositories\ComplaintRepository;
 use Illuminate\Database\QueryException;
 use Illuminate\Foundation\Testing\DatabaseTransactions;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use PHPUnit\Framework\Attributes\Test;
 use PHPUnit\Framework\Attributes\TestDox;
@@ -156,10 +157,25 @@ final class ComplaintScopeTest extends TestCase
             'reporter_name' => 'Siti Aminah',
             'reporter_phone' => '081234567890',
         ] as $kolom => $nilai) {
+            /*
+             * Tiap percobaan diberi savepoint sendiri.
+             *
+             * MySQL membatalkan hanya PERNYATAAN yang melanggar CHECK, sehingga
+             * transaksi uji tetap sehat dan percobaan berikutnya berjalan.
+             * PostgreSQL membatalkan SELURUH transaksi: percobaan kedua tidak
+             * lagi bertemu CHECK constraint, melainkan galat 25P02 "current
+             * transaction is aborted" — dan uji ini berhenti menguji apa pun.
+             * `beginTransaction()` di dalam transaksi uji menghasilkan
+             * savepoint, dan rollback-nya memulihkan keadaan di kedua mesin.
+             */
+            DB::beginTransaction();
+
             try {
                 $this->makeComplaint(['is_anonymous' => true, $kolom => $nilai]);
+                DB::rollBack();
                 $this->fail("CHECK chk_complaints_anon tidak menolak `{$kolom}` pada pengaduan anonim.");
             } catch (QueryException $e) {
+                DB::rollBack();
                 $this->assertStringContainsString('chk_complaints_anon', $e->getMessage());
             }
         }

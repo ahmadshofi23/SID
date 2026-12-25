@@ -344,12 +344,31 @@ export interface LetterRequestDetail extends LetterRequestRow {
 
 export type ComplaintStatus = 'baru' | 'diterima' | 'diproses' | 'selesai' | 'ditolak'
 
+/**
+ * Satu foto pengaduan — FR-PGD-01, FR-PGD-05.
+ *
+ * `url` menunjuk RUTE BERIZIN, bukan berkas di penyimpanan: foto pengaduan
+ * ada di disk privat dan tidak punya URL sendiri. Lintasan berkasnya tidak
+ * pernah dikirim ke peramban.
+ */
+export interface ComplaintPhoto {
+    id: string
+    url: string
+    name: string
+    size: string
+    from_reporter: boolean
+    uploaded_by: string | null
+}
+
 export interface ComplaintStep {
     id: string
     to_label: string | null
     note: string
     /** Sudah diformat server pada kalender desa — jangan diformat ulang. */
     at: string
+    /** Kosong pada halaman pelacakan anonim; `photo_count` tetap terisi. */
+    photos: ComplaintPhoto[]
+    photo_count: number
 }
 
 /**
@@ -372,12 +391,16 @@ export interface ComplaintTracking {
     resolved_at: string | null
     resolution: string | null
     timeline: ComplaintStep[]
+    /** Jumlah saja: halaman pelacakan tidak menyajikan fotonya sendiri. */
+    photo_count: number
+    evidence_count: number
 }
 
 /** Pengaduan milik akun warga sendiri — portal warga. */
 export interface ComplaintForCitizen extends ComplaintTracking {
     id: string
     location_text: string | null
+    photos: ComplaintPhoto[]
 }
 
 /**
@@ -442,6 +465,8 @@ export interface ComplaintDetail extends ComplaintRow {
     is_published: boolean
     allowed_transitions: ComplaintStatus[]
     timeline: ComplaintOfficerStep[]
+    /** Foto dari pelapor; bukti tindak lanjut menempel pada `timeline`. */
+    photos: ComplaintPhoto[]
 }
 
 /* ======================== Dashboard (Sprint 7) ========================= */

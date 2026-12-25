@@ -6,6 +6,7 @@ namespace App\Http\Resources;
 
 use App\Models\Complaint;
 use App\Models\ComplaintAction;
+use App\Models\ComplaintAttachment;
 use App\Support\ReferenceData;
 use App\Support\VillageTime;
 use Illuminate\Support\Carbon;
@@ -97,6 +98,24 @@ final class ComplaintPresenter
                     ->values()
                     ->all(),
             ),
+            /*
+             * JUMLAH foto, bukan fotonya — dan itu keputusan yang disengaja.
+             *
+             * Halaman pelacakan dibuka TANPA otentikasi, hanya dengan kode
+             * pelacakan. Menyajikan foto di sini berarti kode itu menjadi
+             * kunci pembuka berkas, dan alamat setiap foto harus memuat
+             * kodenya — sehingga rahasia milik pelapor ikut tertulis di log
+             * server, riwayat peramban, dan header Referer. Modul ini sengaja
+             * tidak pernah mencatat kode pelacakan di mana pun, bahkan saat
+             * salah ketik (lihat PublicComplaintController::track), dan
+             * jalur foto tidak boleh menjadi pengecualiannya.
+             *
+             * Yang tersisa untuk pelapor: angka yang memberitahunya bahwa
+             * fotonya memang diterima, dan bahwa ada bukti penanganan yang
+             * dapat ia lihat lewat akun warga atau di kantor desa.
+             */
+            'photo_count' => $complaint->attachments->whereNull('action_id')->count(),
+            'evidence_count' => $complaint->attachments->whereNotNull('action_id')->count(),
         ];
     }
 
@@ -111,10 +130,33 @@ final class ComplaintPresenter
      */
     public static function forCitizen(Complaint $complaint): array
     {
+        $prefix = '/warga/pengaduan/'.$complaint->id.'/foto';
+
         return [
             ...self::tracking($complaint),
             'id' => $complaint->id,
             'location_text' => $complaint->location_text,
+            /*
+             * Berbeda dari tracking(): pelapor yang MASUK sebagai akunnya
+             * sendiri boleh melihat fotonya, karena yang membuka halaman ini
+             * sudah dipastikan pemiliknya oleh lingkup akses — bukan oleh
+             * kode yang dapat berpindah tangan.
+             */
+            'photos' => array_map(
+                fn (ComplaintAttachment $a): array => self::photo($a, $prefix),
+                $complaint->attachments->whereNull('action_id')->values()->all(),
+            ),
+            'timeline' => array_map(
+                fn (ComplaintAction $action): array => self::step(
+                    $action,
+                    fn (ComplaintAttachment $a): array => self::photo($a, $prefix),
+                ),
+                $complaint->actions
+                    ->where('is_visible_to_reporter', true)
+                    ->sortBy('created_at')
+                    ->values()
+                    ->all(),
+            ),
         ];
     }
 
@@ -238,18 +280,26 @@ final class ComplaintPresenter
              * pelapor: petugas yang tidak tahu catatannya terbaca warga akan
              * menuliskan dugaan yang belum terbukti di sana.
              */
+            'photos' => array_map(
+                fn (ComplaintAttachment $a): array => self::photo(
+                    $a, '/pengaduan/antrean/'.$complaint->id.'/foto'
+                ),
+                $complaint->attachments->whereNull('action_id')->values()->all(),
+            ),
             'timeline' => array_map(
-                self::officerStep(...),
+                fn (ComplaintAction $action): array => self::officerStep($action, $complaint),
                 $complaint->actions->sortBy('created_at')->values()->all(),
             ),
         ];
     }
 
     /** @return array<string, mixed> */
-    private static function officerStep(ComplaintAction $action): array
+    private static function officerStep(ComplaintAction $action, Complaint $complaint): array
     {
         return [
-            ...self::step($action),
+            ...self::step($action, fn (ComplaintAttachment $a): array => self::photo(
+                $a, '/pengaduan/antrean/'.$complaint->id.'/foto'
+            )),
             'actor_name' => $action->actor_name,
             'is_visible_to_reporter' => $action->is_visible_to_reporter,
         ];
@@ -281,7 +331,13 @@ final class ComplaintPresenter
     }
 
     /** @return array<string, mixed> */
-    private static function step(ComplaintAction $action): array
+    /**
+     * @param  callable(ComplaintAttachment): array<string, mixed>|null  $photo
+     *                                                                           cara menyajikan satu foto bukti; null berarti foto TIDAK disertakan
+     *                                                                           sama sekali — dipakai halaman pelacakan anonim, lihat trackingPhotos().
+     * @return array<string, mixed>
+     */
+    private static function step(ComplaintAction $action, ?callable $photo = null): array
     {
         $labels = Complaint::statusLabels();
 
@@ -292,6 +348,37 @@ final class ComplaintPresenter
                 : ($labels[$action->to_status] ?? $action->to_status),
             'note' => $action->note,
             'at' => self::villageDateTime($action->created_at),
+            /*
+             * Foto bukti menempel pada CATATANNYA, bukan pada pengaduan:
+             * "sudah diperbaiki" yang berdiri sendiri adalah klaim, dan
+             * foto yang menyertainya pada baris yang sama adalah buktinya
+             * (FR-PGD-05).
+             */
+            'photos' => $photo === null
+                ? []
+                : array_map($photo, $action->attachments->all()),
+            'photo_count' => $action->attachments->count(),
+        ];
+    }
+
+    /**
+     * Satu foto sebagaimana dikirim ke layar.
+     *
+     * `url` menunjuk RUTE BERIZIN, bukan berkas di penyimpanan: foto
+     * pengaduan ada di disk privat dan tidak punya URL sendiri. Lintasan
+     * berkasnya tidak pernah ikut (ComplaintAttachment::$hidden).
+     *
+     * @return array<string, mixed>
+     */
+    private static function photo(ComplaintAttachment $attachment, string $urlPrefix): array
+    {
+        return [
+            'id' => $attachment->id,
+            'url' => $urlPrefix.'/'.$attachment->id,
+            'name' => $attachment->original_name,
+            'size' => $attachment->sizeLabel(),
+            'from_reporter' => $attachment->fromReporter(),
+            'uploaded_by' => $attachment->uploaded_by_name,
         ];
     }
 

@@ -175,10 +175,30 @@ const form = useForm({ tracking_code: '' })
                             <p v-if="step.to_label" class="font-medium">{{ step.to_label }}</p>
                             <p class="text-xs text-content-tertiary">{{ step.at }}</p>
                             <p class="mt-1 text-content-secondary">{{ step.note }}</p>
+
+                            <!--
+                              JUMLAH foto, bukan fotonya. Halaman ini dibuka
+                              hanya dengan kode pelacakan; menyajikan foto di
+                              sini berarti alamat setiap gambar harus memuat
+                              kode itu, sehingga rahasia milik pelapor ikut
+                              tertulis di log server dan riwayat peramban.
+                            -->
+                            <p v-if="step.photo_count > 0" class="mt-1 text-xs text-content-tertiary">
+                                {{ step.photo_count }} foto bukti dilampirkan petugas.
+                            </p>
                         </li>
                     </ol>
                     <p v-if="pengaduan.timeline.length === 0" class="text-sm text-content-secondary">
                         Belum ada tindak lanjut yang dicatat.
+                    </p>
+
+                    <p v-if="pengaduan.photo_count > 0 || pengaduan.evidence_count > 0"
+                       class="mt-3 text-xs text-content-tertiary">
+                        <template v-if="pengaduan.photo_count > 0">
+                            {{ pengaduan.photo_count }} foto yang Anda kirim tersimpan pada laporan ini.
+                        </template>
+                        Fotonya tidak ditampilkan di halaman ini demi menjaga kode pelacakan Anda
+                        tetap rahasia — dapat dilihat lewat akun warga atau di kantor desa.
                     </p>
                 </section>
 

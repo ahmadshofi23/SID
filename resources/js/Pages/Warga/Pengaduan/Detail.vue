@@ -51,6 +51,21 @@ defineProps<{ pengaduan: ComplaintForCitizen }>()
                     <dd class="text-right">{{ pengaduan.resolved_at }}</dd>
                 </div>
             </dl>
+
+            <!-- Foto yang IA KIRIM sendiri. Ditampilkan kembali supaya warga
+                 tahu fotonya memang diterima — tanpa itu, satu-satunya cara
+                 memastikannya adalah bertanya ke kantor desa. -->
+            <div v-if="pengaduan.photos.length" class="mt-4 border-t border-line pt-4">
+                <p class="mb-2 text-sm font-medium">Foto yang Anda kirim</p>
+                <ul class="flex flex-wrap gap-3">
+                    <li v-for="foto in pengaduan.photos" :key="foto.id">
+                        <a :href="foto.url" target="_blank" rel="noopener" :title="foto.name">
+                            <img :src="foto.url" :alt="foto.name"
+                                 class="size-24 rounded-lg border border-line object-cover">
+                        </a>
+                    </li>
+                </ul>
+            </div>
         </section>
 
         <AppAlert v-if="pengaduan.is_overdue" type="warning" class="mt-5">
@@ -83,6 +98,18 @@ defineProps<{ pengaduan: ComplaintForCitizen }>()
                     <p v-if="step.to_label" class="font-medium">{{ step.to_label }}</p>
                     <p class="text-xs text-content-tertiary">{{ step.at }}</p>
                     <p class="mt-1 text-content-secondary">{{ step.note }}</p>
+
+                    <!-- Bukti foto penanganan (FR-PGD-05): inilah yang
+                         membedakan "sudah ditangani" dari bukti bahwa ia
+                         benar-benar ditangani. -->
+                    <ul v-if="step.photos.length" class="mt-2 flex flex-wrap gap-2">
+                        <li v-for="foto in step.photos" :key="foto.id">
+                            <a :href="foto.url" target="_blank" rel="noopener" :title="foto.name">
+                                <img :src="foto.url" :alt="`Foto bukti: ${foto.name}`"
+                                     class="size-20 rounded-lg border border-line object-cover">
+                            </a>
+                        </li>
+                    </ul>
                 </li>
             </ol>
             <p v-if="pengaduan.timeline.length === 0" class="text-sm text-content-secondary">

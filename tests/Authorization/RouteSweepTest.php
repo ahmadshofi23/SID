@@ -125,6 +125,8 @@ final class RouteSweepTest extends TestCase
         'warga.pengajuan.detail' => 'dijaga middleware warga + lingkup keluarga',
         'warga.pengaduan' => 'dijaga middleware warga + lingkup pelapor',
         'warga.pengaduan.detail' => 'dijaga middleware warga + lingkup pelapor',
+        'warga.pengaduan.foto' => 'dijaga middleware warga + lingkup pelapor; '
+            .'berkasnya diambil lewat relasi pengaduan yang sudah berlingkup',
         'warga.koreksi' => 'dijaga middleware warga + lingkup satu KK; '
             .'usulan milik sendiri disaring lewat requested_by',
         'warga.koreksi.kirim' => 'dijaga middleware warga; penduduk yang dituju '

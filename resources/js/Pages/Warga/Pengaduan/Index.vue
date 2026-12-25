@@ -55,21 +55,41 @@ const statusOptions: Record<string, string> = {
 
         <!--
           PERINGATAN YANG WAJIB ADA DI LAYAR INI.
-          RULE-09 melarang menyimpan tautan apa pun antara pengaduan anonim dan
-          akun pelapornya, sehingga pengaduan anonim TIDAK akan pernah muncul di
-          daftar ini — bahkan milik orang yang sedang membukanya. Tanpa kalimat
-          ini, warga yang melapor anonim lalu membuka halaman ini akan
-          menyimpulkan laporannya hilang, dan berhenti memakai kanal pengaduan.
+
+          Dua keadaan membuat pengaduan TIDAK akan pernah muncul di daftar ini,
+          dan keduanya disebut karena gejalanya bagi warga sama persis —
+          "laporan saya hilang" — padahal sebabnya berbeda:
+
+            1. ANONIM. RULE-09 melarang menyimpan tautan apa pun antara
+               pengaduan anonim dan akun pelapornya, bahkan milik orang yang
+               sedang membuka halaman ini.
+            2. DIKIRIM SAAT BELUM MASUK. Formulir pengaduan sengaja terbuka
+               bagi umum (FR-PGD-01): warga tanpa akun harus tetap dapat
+               melapor. Pengaduan yang dikirim tanpa sesi tidak memiliki
+               pemilik akun, jadi ia tidak dapat ditarik ke sini belakangan
+               walau pengirimnya menuliskan namanya.
+
+          Tanpa kalimat ini, warga menyimpulkan laporannya hilang dan berhenti
+          memakai kanal pengaduan. Jalur keduanya sama: kode pelacakan.
         -->
         <AppAlert type="info" class="mb-5">
             <p class="flex items-center gap-1.5 font-medium">
                 <ShieldOff class="size-4 shrink-0" aria-hidden="true" />
-                Pengaduan anonim tidak tampil di sini
+                Dua jenis pengaduan tidak tampil di sini
             </p>
             <p class="mt-1">
-                Pengaduan yang Anda kirim secara anonim memang tidak menyimpan identitas
-                Anda, sehingga sistem tidak dapat menghubungkannya dengan akun ini.
-                Pantau dengan kode pelacakan di
+                <strong>Pengaduan anonim</strong> memang tidak menyimpan identitas Anda,
+                sehingga sistem tidak dapat menghubungkannya dengan akun ini.
+            </p>
+            <p class="mt-1">
+                <strong>Pengaduan yang dikirim sebelum Anda masuk</strong> juga tidak
+                tampil, walaupun Anda menuliskan nama pada formulirnya — pengaduan dari
+                pengunjung yang belum masuk tidak tertaut ke akun mana pun, dan tautan itu
+                tidak dapat dibuat menyusul.
+            </p>
+            <p class="mt-1">
+                Keduanya tetap diproses petugas, dan tetap dapat dipantau dengan kode
+                pelacakan di
                 <Link href="/pengaduan/lacak" class="text-accent hover:underline">
                     halaman pelacakan
                 </Link>.
@@ -85,7 +105,7 @@ const statusOptions: Record<string, string> = {
             v-if="pengaduan.data.length === 0"
             :icon="Megaphone"
             title="Belum ada pengaduan"
-            description="Pengaduan yang Anda sampaikan dengan menyertakan nama akan tampil di halaman ini."
+            description="Pengaduan yang Anda kirim sambil masuk dengan akun ini, tanpa memilih anonim, akan tampil di halaman ini."
         >
             <AppButton href="/pengaduan" variant="primary">
                 <Megaphone class="size-4" aria-hidden="true" />

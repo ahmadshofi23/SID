@@ -234,6 +234,21 @@ final class Complaint extends Model
     }
 
     /**
+     * Seluruh foto: dari pelapor DAN bukti tindak lanjut — FR-PGD-01, 05.
+     *
+     * Satu relasi untuk keduanya, dipisah saat disajikan lewat
+     * `action_id`. Dua relasi terpisah akan membuat setiap pemanggil yang
+     * ingin "semua foto pengaduan ini" menggabungkannya sendiri, dan yang
+     * lupa akan diam-diam melewatkan separuhnya.
+     *
+     * @return HasMany<ComplaintAttachment, $this>
+     */
+    public function attachments(): HasMany
+    {
+        return $this->hasMany(ComplaintAttachment::class)->orderBy('created_at');
+    }
+
+    /**
      * Nama pelapor sebagaimana boleh ditampilkan.
      *
      * Satu tempat, supaya tidak ada layar yang lupa: pengaduan anonim TIDAK

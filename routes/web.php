@@ -542,6 +542,28 @@ Route::middleware('auth')->group(function (): void {
         Route::get('pengaduan', [WargaController::class, 'pengaduan'])->name('warga.pengaduan');
         Route::get('pengaduan/{id}', [WargaController::class, 'pengaduanDetail'])
             ->name('warga.pengaduan.detail');
+        /*
+         * Foto pengaduannya sendiri dan bukti penanganannya (FR-PGD-01, 05).
+         * Lingkupnya dijaga ComplaintRepository, yang bagi warga hanya
+         * mengembalikan pengaduan yang ia laporkan sendiri — bukan satu KK.
+         */
+        Route::get('pengaduan/{id}/foto/{lampiran}', [WargaController::class, 'pengaduanFoto'])
+            ->name('warga.pengaduan.foto');
+
+        /*
+         * Usul koreksi data diri & satu KK — FR-PDK-16, docs/08 §2 (hak
+         * "memperbaiki", SLA tanggapan tujuh hari kerja).
+         *
+         * Masuk ke ANTREAN YANG SAMA dengan usulan Kepala Dusun; yang
+         * berbeda hanya siapa yang mengusulkan. Lingkupnya dijaga
+         * ResidentRepository (satu KK, RULE-11) dan DataCorrectionRepository,
+         * yang menumpang pada lingkup penduduknya.
+         */
+        Route::get('koreksi', [WargaController::class, 'koreksi'])->name('warga.koreksi');
+        Route::post('koreksi', [WargaController::class, 'koreksiKirim'])
+            ->name('warga.koreksi.kirim');
+        Route::get('koreksi/{id}/foto', [WargaController::class, 'koreksiFoto'])
+            ->name('warga.koreksi.foto');
     });
 
     /* ------------------- Pengaduan: panel petugas (Sprint 7) ------------
@@ -597,6 +619,16 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:pengaduan.tindaklanjut')->name('pengaduan.terbitkan');
         Route::post('{id}/tugaskan', [ComplaintController::class, 'assign'])
             ->middleware('izin:pengaduan.tugaskan')->name('pengaduan.tugaskan');
+
+        /*
+         * Foto pengaduan & bukti tindak lanjut (FR-PGD-01, 05). Berkasnya
+         * di disk privat tanpa URL; rute inilah satu-satunya jalan keluarnya,
+         * dan lingkup wilayahnya diperiksa ulang pada setiap permintaan.
+         */
+        Route::get('{id}/foto/{lampiran}', [ComplaintController::class, 'attachment'])
+            ->middleware('izin:pengaduan.lihat')->name('pengaduan.foto');
+        Route::delete('{id}/foto/{lampiran}', [ComplaintController::class, 'deleteAttachment'])
+            ->middleware('izin:pengaduan.tindaklanjut')->name('pengaduan.foto.hapus');
     });
 
     /* ------------------- Laporan & ekspor (Sprint 7) --------------------
