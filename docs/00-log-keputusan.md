@@ -1357,3 +1357,19 @@ pada keputusan nomor 1 di atas berlaku untuk kode, bukan untuk bukti.
 > sebaiknya dibuang — kode bercabang mesin yang tidak pernah dijalankan lebih
 > berbahaya daripada tidak ada — dan apakah docs/23 perlu diukur ulang di
 > MySQL atau di PostgreSQL (docs/23 §9).
+
+
+### Konsekuensi lanjutan — 2026-12-26
+
+Skrip cadangan (`scripts/cadangan.sh`, docs/10 §6.2) ditulis untuk PostgreSQL
+dan **menolak berjalan** bila `DB_CONNECTION` bukan `pgsql`. Alasannya sama
+dengan alasan gerbang CI di atas: menghasilkan cadangan lewat jalur yang tidak
+diuji siapa pun lebih berbahaya daripada berhenti dengan pesan yang jelas,
+sebab cadangan yang rusak baru ketahuan pada hari ia dibutuhkan.
+
+Akibatnya pertanyaan 1 kini punya harga yang nyata, bukan sekadar
+ketidakcocokan dokumen: **bila produksi diputuskan tetap MySQL 8, desa tidak
+punya skrip cadangan yang berjalan.** Rancangan MySQL-nya masih tercatat di
+tabel padanan docs/10 §6.2, jadi menulis ulang jalur itu bukan pekerjaan dari
+nol — tetapi ia pekerjaan yang belum dikerjakan, dan tidak boleh ditemukan
+sebagai kejutan saat penyiapan server.

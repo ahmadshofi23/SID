@@ -15,6 +15,8 @@ Artisan::command('inspire', function (): void {
 |--------------------------------------------------------------------------
 */
 
+use App\Jobs\RecordWorkerHeartbeat;
+use App\Services\Ops\Heartbeat;
 use App\Services\Population\StatisticsService;
 use Illuminate\Support\Facades\Schedule;
 
@@ -60,3 +62,42 @@ Schedule::command('sid:eskalasi-pengaduan')
     ->timezone(config('sid.timezone'))
     ->name('eskalasi-pengaduan')
     ->withoutOverlapping();
+
+/*
+|--------------------------------------------------------------------------
+| Detak proses latar (docs/10 §7, docs/24 §3)
+|--------------------------------------------------------------------------
+|
+| Dua jadwal yang tidak mengerjakan pekerjaan desa sama sekali. Keduanya ada
+| untuk satu alasan: penjadwal dan pekerja antrean yang mati TIDAK TERLIHAT
+| dari layar mana pun. Angka di dashboard tetap benar, setiap halaman tetap
+| terbuka, dan satu-satunya gejalanya adalah peringatan SLA pengaduan yang
+| tidak pernah datang — docs/21 §7 butir 3 menyebutnya sebagai hal yang wajib
+| dipastikan sebelum UAT, dan tanpa detak tidak ada cara memastikannya selain
+| masuk ke server dan menebak.
+|
+*/
+
+/*
+ * Detak penjadwal — tiap menit.
+ *
+ * `withoutOverlapping()` SENGAJA TIDAK DIPAKAI di sini. Pada jadwal lain ia
+ * mencegah dua penyegaran saling menimpa; pada detak ia justru berbahaya,
+ * sebab kunci yang tertinggal (proses mati sebelum melepasnya) akan
+ * MENGHENTIKAN detak pada penjadwal yang sebenarnya sehat — alarm palsu yang
+ * sebabnya ada di dalam alat pemeriksanya sendiri.
+ */
+Schedule::call(fn (Heartbeat $detak) => $detak->catat(Heartbeat::PENJADWAL))
+    ->everyMinute()
+    ->name('detak-penjadwal');
+
+/*
+ * Detak pekerja antrean — tiap lima menit, lewat antrean.
+ *
+ * Yang membuktikan pekerja hidup bukan pengirimannya melainkan PENYELESAIANNYA:
+ * pekerjaan ini hanya tercatat bila ada pekerja yang benar-benar mengambilnya
+ * dari antrean. Lihat App\Jobs\RecordWorkerHeartbeat.
+ */
+Schedule::job(new RecordWorkerHeartbeat)
+    ->everyFiveMinutes()
+    ->name('detak-pekerja-antrean');

@@ -89,6 +89,30 @@ return [
     ],
 
     // Penyamaran sel kecil pada statistik publik — ADR-008
+    /*
+    |--------------------------------------------------------------------------
+    | Pemeriksaan kesehatan (docs/10 §7)
+    |--------------------------------------------------------------------------
+    |
+    | Ambang basi dihitung dari JADWAL yang menulis detaknya, bukan dari angka
+    | yang terasa wajar: penjadwal menulis tiap menit, pekerja tiap lima menit,
+    | eskalasi sekali tiap hari kerja. Ambang yang lebih ketat daripada
+    | jadwalnya akan berbunyi pada hari pertama dan diabaikan pada hari ketiga.
+    |
+    */
+    'health' => [
+        // Kosong = rute /health/ready menjawab 404. Gagal tertutup, lihat
+        // HealthController::ready().
+        'token' => env('SID_HEALTH_TOKEN', ''),
+
+        'scheduler_stale_minutes' => (int) env('SID_HEALTH_SCHEDULER_STALE', 5),
+        'worker_stale_minutes' => (int) env('SID_HEALTH_WORKER_STALE', 15),
+
+        // Empat hari: eskalasi hanya berjalan pada hari kerja, dan rentang ini
+        // harus memuat akhir pekan panjang tanpa berbunyi palsu.
+        'escalation_stale_minutes' => (int) env('SID_HEALTH_ESCALATION_STALE', 4 * 24 * 60),
+    ],
+
     'stats_small_cell_threshold' => 5,
 
     /*

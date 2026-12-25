@@ -472,7 +472,7 @@ ketergantungannya.
 | 11 | Unduhan dokumen publik & galeri | FR-PRT-07, 06 | 3 hari |
 | 12 | Pencarian isi portal | FR-PRT-09 | 1 hari |
 | 13 | Pengelolaan tabel referensi | FR-ADM-09 | 1,5 hari |
-| 14 | Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | 1,5 hari |
+| 14 | ✅ Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | selesai |
 | 15 | Uji E2E peramban untuk E2E-01, 02, 06 (paling akhir, setelah fitur stabil) | docs/09 §4.4 | 3 hari |
 
 **Sengaja ditaruh rendah:** editor WYSIWYG template dan pencarian toleran salah
@@ -484,6 +484,18 @@ mengurangi kebutuhan mengedit HTML.
 > Perkiraan dalam hari-orang pengembangan, belum termasuk cadangan risiko 20%
 > (docs/11 §3). Gelombang 1 ≈ 8 hari; seluruh daftar ≈ 28 hari. **Gelombang 1 selesai
 > seluruhnya**, dan Gelombang 2 berjalan: butir 7, 8, dan 9 selesai, berikutnya butir 10.
+
+> **Butir 14 dikerjakan lebih dahulu, di luar urutan gelombang — 26 Desember 2026.**
+> Alasannya satu: ia satu-satunya butir yang KEGAGALANNYA TIDAK TERLIHAT. Butir
+> 10–13 yang belum ada akan ditanyakan petugas pada hari pertama mereka
+> membutuhkannya; cadangan yang tidak pernah dibuat baru ketahuan pada hari data
+> desa hilang, dan pada hari itu tidak ada lagi yang dapat dikerjakan. Butir
+> 11–13 tetap menunggu giliran.
+>
+> Yang dihasilkan: `scripts/cadangan.sh`, `scripts/pulihkan.sh`,
+> `docker-compose.prod.yml`, perintah `sid:periksa-kesehatan`, endpoint
+> `/health` dan `/health/ready`, serta detak penjadwal/pekerja/eskalasi yang
+> menutup docs/21 §7 butir 3.
 
 ---
 

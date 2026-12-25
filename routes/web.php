@@ -17,6 +17,7 @@ use App\Http\Controllers\Citizen\WargaController;
 use App\Http\Controllers\Complaint\ComplaintController;
 use App\Http\Controllers\Complaint\PublicComplaintController;
 use App\Http\Controllers\DashboardController;
+use App\Http\Controllers\HealthController;
 use App\Http\Controllers\Letter\LetterAttachmentController;
 use App\Http\Controllers\Letter\LetterController;
 use App\Http\Controllers\Letter\LetterPdfController;
@@ -49,6 +50,22 @@ use Inertia\Inertia;
 | URL berbahasa Indonesia secara sengaja: perangkat desa dan warga melihat
 | dan kadang mengetikkan URL ini (NFR-USA-01).
 */
+
+/* -------------------------- Kesehatan sistem ---------------------------
+ | docs/10 §7. DI LUAR seluruh middleware aplikasi, dan di luar portal:
+ | pemeriksaan kesehatan yang ikut gagal ketika sesi, CSRF, atau basis data
+ | bermasalah tidak dapat dipakai memutuskan apakah prosesnya masih hidup.
+ |
+ | `/health` tidak menyebut apa pun selain "ok" — ia terbuka untuk umum
+ | karena memang harus dapat dipanggil load balancer tiap menit.
+ | `/health/ready` menyebut isi perut sistem dan karena itu menuntut token
+ | (Authorization: Bearer ...); tanpa token di konfigurasi ia 404, bukan 200.
+ |
+ | Keduanya di luar sapuan RouteSweepTest dengan sendirinya: sapuan itu
+ | menjangkau rute ber-middleware `auth`, dan rute ini sengaja tidak punya.
+ */
+Route::get('health', [HealthController::class, 'live'])->name('health.live');
+Route::get('health/ready', [HealthController::class, 'ready'])->name('health.ready');
 
 /* ---------------------------- Portal publik ----------------------------
  | TANPA otentikasi: inilah muka desa bagi warga dan instansi lain

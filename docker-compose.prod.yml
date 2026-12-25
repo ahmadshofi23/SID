@@ -1,0 +1,238 @@
+# Penyebaran produksi — docs/10 §3, menggantikan sketsa di dokumen itu.
+#
+# docs/10 §3 menyebut dirinya "kebijakan, bukan berkas final". Inilah berkas
+# finalnya, dan tiga hal di dalamnya SENGAJA berbeda dari sketsa:
+#
+#   1. Tidak ada MySQL di mana pun. Mesinnya PostgreSQL sejak KEP-022.
+#   2. `healthcheck` tiap kontainer memeriksa TANGGUNG JAWABNYA SENDIRI, bukan
+#      seluruh sistem. Sketsa memanggil `php artisan health:check` di kontainer
+#      app; pemeriksaan penuh di sana akan menyatakan app tidak sehat ketika
+#      yang mati adalah penjadwal, dan Docker akan menyalakan ulang app
+#      berulang kali tanpa menyentuh sebabnya. Lihat HealthReport::BAGIAN.
+#   3. `deploy.replicas` diganti dua definisi layanan terpisah. `replicas`
+#      hanya berlaku di Swarm; pada `docker compose up` biasa ia DIABAIKAN
+#      tanpa pesan apa pun — dan seseorang akan percaya ia menjalankan dua
+#      pekerja selama berbulan-bulan padahal hanya ada satu.
+#
+# Basis data TIDAK ada di sini: docs/10 §2 menaruhnya di VPS terpisah. Untuk
+# "opsi hemat satu desa" di §2, layanan `postgres` tersedia di bawah profil
+# `db-lokal` dan harus diminta secara eksplisit:
+#
+#   docker compose -f docker-compose.prod.yml --profile db-lokal up -d
+#
+# Jalankan dengan APP_VERSION=<commit SHA>, bukan `latest` (docs/10 §3).
+
+x-app: &app
+  image: ghcr.io/${GHCR_ORG:?GHCR_ORG wajib}/sid-desa:${APP_VERSION:?APP_VERSION wajib diisi commit SHA}
+  env_file: [.env.production]
+  user: "1000:1000"
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  # Filesystem hanya-baca menuntut direktori tulis yang disebut satu per satu.
+  # Daftar yang kurang satu baris akan terlihat sebagai galat "permission
+  # denied" yang jauh dari sebabnya.
+  tmpfs:
+    - /tmp:size=64m,mode=1777
+  volumes:
+    - app-storage:/var/www/storage
+    - app-cache:/var/www/bootstrap/cache
+  restart: unless-stopped
+  depends_on:
+    redis: {condition: service_healthy}
+
+services:
+  nginx:
+    image: nginx:1.27-alpine
+    ports: ["80:80", "443:443"]      # satu-satunya layanan yang membuka port
+    volumes:
+      - ./docker/nginx:/etc/nginx/conf.d:ro
+      - static:/var/www/public:ro
+      - certbot-etc:/etc/letsencrypt:ro
+    depends_on: [app]
+    healthcheck:
+      # Liveness lewat HTTP: yang diuji adalah jalur yang benar-benar dipakai
+      # pengunjung, bukan keberadaan prosesnya.
+      test: ["CMD", "wget", "-qO-", "http://localhost/health"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 20s
+    restart: unless-stopped
+    deploy:
+      resources: {limits: {cpus: "0.50", memory: 256M}}
+
+  app:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "php", "artisan", "sid:periksa-kesehatan", "--bagian=dasar"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      # Migrasi dan cache konfigurasi berjalan saat start; tanpa jeda ini
+      # kontainer dinyatakan gagal sebelum sempat siap, lalu dimatikan, lalu
+      # mengulang hal yang sama — restart loop yang sebabnya adalah ambangnya
+      # sendiri.
+      start_period: 60s
+    deploy:
+      resources: {limits: {cpus: "1.50", memory: 1G}}
+
+  # Replika kedua ditulis utuh, bukan `replicas: 2` (lihat catatan di atas).
+  app2:
+    <<: *app
+    healthcheck:
+      test: ["CMD", "php", "artisan", "sid:periksa-kesehatan", "--bagian=dasar"]
+      interval: 30s
+      timeout: 10s
+      retries: 3
+      start_period: 60s
+    deploy:
+      resources: {limits: {cpus: "1.50", memory: 1G}}
+
+  worker:
+    <<: *app
+    command: >
+      php artisan queue:work
+      --queue=high,default,low
+      --tries=3
+      --max-time=3600
+      --max-jobs=500
+    healthcheck:
+      test: ["CMD", "php", "artisan", "sid:periksa-kesehatan", "--bagian=pekerja"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      # Detak pekerja dikirim penjadwal tiap lima menit; ambang basinya 15
+      # menit (config/sid.php). Jeda awal harus melewati keduanya, atau
+      # pekerja yang baru hidup akan dibunuh karena detak yang belum sempat ada.
+      start_period: 20m
+    deploy:
+      resources: {limits: {cpus: "1.00", memory: 768M}}
+
+  worker2:
+    <<: *app
+    command: >
+      php artisan queue:work
+      --queue=high,default,low
+      --tries=3
+      --max-time=3600
+      --max-jobs=500
+    healthcheck:
+      test: ["CMD", "php", "artisan", "sid:periksa-kesehatan", "--bagian=pekerja"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 20m
+    deploy:
+      resources: {limits: {cpus: "1.00", memory: 768M}}
+
+  scheduler:
+    <<: *app
+    command: php artisan schedule:work
+    # TEPAT SATU penjadwal. Dua penjadwal berarti dua kali eskalasi, dua kali
+    # notifikasi, dan dua penyegaran statistik yang saling menimpa —
+    # `withoutOverlapping()` hanya menahan tumpang tindih di dalam satu proses.
+    healthcheck:
+      test: ["CMD", "php", "artisan", "sid:periksa-kesehatan", "--bagian=penjadwal"]
+      interval: 60s
+      timeout: 10s
+      retries: 2
+      start_period: 10m
+    deploy:
+      resources: {limits: {cpus: "0.50", memory: 512M}}
+
+  redis:
+    image: redis:7-alpine
+    command: >
+      redis-server
+      --requirepass ${REDIS_PASSWORD:?REDIS_PASSWORD wajib}
+      --maxmemory 512mb
+      --maxmemory-policy noeviction
+      --appendonly yes
+    # noeviction, BUKAN allkeys-lru seperti sketsa docs/10 §3. Redis di sini
+    # memegang ANTREAN pekerjaan, bukan hanya cache: allkeys-lru membuat Redis
+    # membuang pekerjaan yang belum dikerjakan ketika memori penuh — surat
+    # yang hilang tanpa galat, tanpa catatan, tanpa gejala.
+    volumes: [redis-data:/data]
+    healthcheck:
+      test: ["CMD", "redis-cli", "--no-auth-warning", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources: {limits: {cpus: "0.50", memory: 640M}}
+
+  gotenberg:
+    image: gotenberg/gotenberg:8
+    command:
+      - gotenberg
+      - --chromium-disable-javascript=true
+      - --chromium-allow-list=file:///tmp/.*
+    # Tidak diekspos ke internet: Gotenberg yang dapat dihubungi dari luar
+    # adalah mesin SSRF siap pakai — ia akan mengambil URL apa pun yang
+    # diberikan kepadanya, dari dalam jaringan ini.
+    read_only: true
+    tmpfs: ["/tmp:size=512m"]
+    cap_drop: [ALL]
+    security_opt: ["no-new-privileges:true"]
+    restart: unless-stopped
+    deploy:
+      resources: {limits: {cpus: "1.00", memory: 1G}}
+
+  clamav:
+    image: clamav/clamav:stable
+    volumes: [clamav-db:/var/lib/clamav]
+    healthcheck:
+      test: ["CMD", "clamdcheck.sh"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+      # Basis data virus diunduh saat start dan itu memakan waktu lama.
+      start_period: 10m
+    restart: unless-stopped
+    deploy:
+      resources: {limits: {cpus: "1.00", memory: 1536M}}
+
+  # Hanya untuk "opsi hemat satu desa" (docs/10 §2). Tidak ikut `up` tanpa
+  # --profile db-lokal.
+  postgres:
+    profiles: ["db-lokal"]
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_DB: ${PG_DATABASE:?PG_DATABASE wajib}
+      POSTGRES_USER: ${PG_USERNAME:?PG_USERNAME wajib}
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?PG_PASSWORD wajib}
+      # Checksum halaman: kerusakan disk yang diam-diam akan ketahuan saat
+      # dibaca, bukan saat dipulihkan setahun kemudian.
+      POSTGRES_INITDB_ARGS: "--data-checksums"
+    command: >
+      postgres
+      -c synchronous_commit=on
+      -c wal_level=replica
+      -c archive_mode=on
+      -c archive_command='test ! -f /wal/%f && cp %p /wal/%f'
+    # archive_mode: padanan binlog MySQL di docs/10 §6.1 — tanpa arsip WAL
+    # tidak ada pemulihan titik-waktu, dan RPO 1 jam di §6.1 tidak dapat
+    # dipenuhi oleh dump harian saja.
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - pg-wal:/wal
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    restart: unless-stopped
+    deploy:
+      resources: {limits: {cpus: "2.00", memory: 2G}}
+
+volumes:
+  redis-data:
+  clamav-db:
+  static:
+  app-storage:
+  app-cache:
+  certbot-etc:
+  pg-data:
+  pg-wal:

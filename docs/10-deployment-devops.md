@@ -1,5 +1,17 @@
 # 10 — Deployment & DevOps
-**Proyek:** Sistem Informasi Desa (SID) · **Versi:** 2.0 · **Lingkup:** satu desa · **DB:** MySQL 8
+**Proyek:** Sistem Informasi Desa (SID) · **Versi:** 2.0 · **Lingkup:** satu desa · **DB:** MySQL 8 → **PostgreSQL** (lihat peringatan di bawah)
+
+> **PERINGATAN — dokumen ini belum seluruhnya mengikuti KEP-022.** Pengembangan,
+> gerbang CI, skrip cadangan (§6.2), dan `docker-compose.prod.yml` sudah
+> PostgreSQL. Topologi §2, jadwal §6.1, dan pemantauan §7 masih menyebut MySQL 8
+> beserta `binlog` dan `mysqld_exporter`, karena **KEP-022 pertanyaan 1 belum
+> diputuskan**: mesin mana yang dipakai produksi. Bagian-bagian itu sengaja TIDAK
+> ditulis ulang di sini — menulis ulang topologi produksi berarti memutuskan
+> pertanyaan itu di dalam dokumen, tanpa ada yang pernah memutuskannya.
+>
+> Padanan yang sudah pasti, bila keputusannya PostgreSQL: `binlog` → arsip WAL,
+> `mysqld_exporter` → `postgres_exporter`, `innodb_flush_log_at_trx_commit=1` →
+> `synchronous_commit=on`.
 
 ---
 
@@ -69,57 +81,32 @@ dampak bila server aplikasi terkompromi.
 
 ## 3. Kontainerisasi
 
-`docker-compose.prod.yml` (ringkas — kebijakan, bukan berkas final):
+Berkasnya **ada di repositori**: `docker-compose.prod.yml`. Sketsa YAML yang
+dulu berdiri di sini sudah dihapus — dua salinan yang boleh berbeda akan
+berbeda, dan yang dibaca orang biasanya salinan yang tidak dijalankan.
 
-```yaml
-services:
-  nginx:
-    image: nginx:1.27-alpine
-    ports: ["80:80", "443:443"]
-    volumes: [./docker/nginx:/etc/nginx/conf.d:ro, static:/var/www/public:ro]
-    depends_on: [app]
-    restart: unless-stopped
+Tiga hal di berkas itu sengaja berbeda dari sketsa lama, dan ketiganya adalah
+kekeliruan yang baru terlihat ketika sketsanya hendak dijalankan sungguhan:
 
-  app:
-    image: ghcr.io/org/sid-desa:${APP_VERSION}
-    env_file: .env.production
-    deploy: { replicas: 2 }
-    healthcheck:
-      test: ["CMD", "php", "artisan", "health:check"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-    restart: unless-stopped
+1. **`deploy.replicas: 2` diganti dua definisi layanan terpisah** (`app`/`app2`,
+   `worker`/`worker2`). `replicas` hanya berlaku di Swarm; pada `docker compose
+   up` biasa ia **diabaikan tanpa pesan apa pun** — dan seseorang akan percaya
+   ia menjalankan dua pekerja selama berbulan-bulan padahal hanya ada satu.
+2. **`healthcheck` memeriksa tanggung jawab kontainer itu sendiri**, lewat
+   `sid:periksa-kesehatan --bagian=…` (lihat §7). Sketsa memanggil pemeriksaan
+   penuh di kontainer `app`; itu akan menyatakan aplikasi tidak sehat ketika
+   yang mati adalah **penjadwal**, lalu Docker menyalakan ulang aplikasi yang
+   sebenarnya baik-baik saja berulang kali tanpa menyentuh sebabnya — dan
+   setiap restart ikut mematikan halaman yang sedang terbuka.
+3. **Redis memakai `--maxmemory-policy noeviction`**, bukan `allkeys-lru`.
+   Redis di sini memegang **antrean pekerjaan**, bukan hanya cache: `allkeys-lru`
+   membuatnya membuang pekerjaan yang belum dikerjakan ketika memori penuh —
+   surat yang hilang tanpa galat, tanpa catatan, dan tanpa gejala.
 
-  worker:
-    image: ghcr.io/org/sid-desa:${APP_VERSION}
-    command: php artisan queue:work --queue=high,default,low --tries=3 --max-time=3600
-    deploy: { replicas: 2 }
-    restart: unless-stopped
-
-  scheduler:
-    image: ghcr.io/org/sid-desa:${APP_VERSION}
-    command: php artisan schedule:work
-    restart: unless-stopped
-
-  redis:
-    image: redis:7-alpine
-    command: redis-server --requirepass ${REDIS_PASSWORD} --maxmemory 512mb
-             --maxmemory-policy allkeys-lru --appendonly yes
-    volumes: [redis-data:/data]
-    restart: unless-stopped
-
-  gotenberg:
-    image: gotenberg/gotenberg:8
-    restart: unless-stopped        # tidak diekspos ke internet
-
-  clamav:
-    image: clamav/clamav:stable
-    volumes: [clamav-db:/var/lib/clamav]
-    restart: unless-stopped
-
-volumes: { redis-data:, clamav-db:, static: }
-```
+Basis data tidak ada di dalamnya: §2 menaruhnya di VPS terpisah. Untuk "opsi
+hemat satu desa" di §2, layanan `postgres` tersedia di bawah profil `db-lokal`
+dan harus diminta eksplisit (`--profile db-lokal`), lengkap dengan
+`--data-checksums` dan arsip WAL.
 
 **Ketentuan kontainer:**
 - Berjalan sebagai pengguna **non-root**; *filesystem* hanya-baca kecuali direktori
@@ -239,51 +226,84 @@ SENTRY_DSN=
 **Semua cadangan terenkripsi** sebelum keluar dari server. Kunci cadangan **tidak**
 disimpan bersama data cadangan.
 
-### 6.2 Skrip cadangan (inti)
+### 6.2 Skrip cadangan — `scripts/cadangan.sh`
+
+Skripnya **ada di repositori**, bukan di dokumen ini: `scripts/cadangan.sh`.
+Potongan kode di dokumen tidak pernah dijalankan siapa pun, dan karena itu
+tidak pernah diketahui rusaknya. Yang ada di sini hanyalah hal-hal yang perlu
+diputuskan, bukan disalin.
+
 ```bash
-#!/usr/bin/env bash
-set -euo pipefail
-TS=$(date +%Y%m%d-%H%M%S)
-DUMP="/tmp/sid-${TS}.sql.gz"
-
-# --single-transaction: konsisten tanpa mengunci tabel (InnoDB)
-# --source-data=2    : catat posisi binlog → pemulihan titik-waktu
-# --routines --events --triggers : ikut sertakan objek selain tabel
-mysqldump \
-  --defaults-extra-file=/etc/mysql/backup.cnf \
-  --single-transaction --quick --source-data=2 \
-  --routines --events --triggers \
-  --hex-blob \
-  "$DB_DATABASE" | gzip -9 > "$DUMP"
-
-age -r "$BACKUP_PUBLIC_KEY" -o "${DUMP}.age" "$DUMP"
-rclone copy "${DUMP}.age" "backup:sid-backups/db/"
-
-# Verifikasi: cadangan yang tidak pernah diuji bukan cadangan
-gzip -t "$DUMP" || { echo "DUMP RUSAK"; exit 1; }
-zcat "$DUMP" | tail -5 | grep -q "Dump completed" \
-  || { echo "DUMP TIDAK LENGKAP"; exit 1; }
-shred -u "$DUMP" "${DUMP}.age"
-
-curl -fsS "$HEALTHCHECK_PING_URL"   # gagal mengirim ping → memicu peringatan
+# harian 02.00 WIB, dari cron pengguna non-root
+SID_BACKUP_ENV_FILE=/etc/sid/cadangan.env /opt/sid/scripts/cadangan.sh
 ```
-> **`--hex-blob` wajib:** kolom NIK/no. KK bertipe `VARBINARY` (data terenkripsi).
-> Tanpa flag ini, isinya bisa rusak saat di-*dump* dan dipulihkan.
->
-> **Pemeriksaan "Dump completed" wajib:** `mysqldump` dapat berhenti di tengah dan
-> tetap mengembalikan kode keluar 0 melalui *pipe*. Tanpa pemeriksaan ini, Anda
-> menyimpan cadangan terpotong selama berbulan-bulan tanpa menyadarinya.
->
-> Untuk basis data > 5 GB, ganti ke **Percona XtraBackup** (cadangan fisik, pemulihan
-> jauh lebih cepat). Pada skala satu desa (< 1 GB), `mysqldump` sudah memadai.
 
-### 6.3 Latihan pemulihan (kuartalan, **wajib**)
-1. Sediakan server bersih.
-2. Pulihkan cadangan terbaru.
-3. Verifikasi: jumlah baris per tabel inti, 10 PDF surat dapat dibuka dan *hash* cocok,
-   login berfungsi, statistik benar.
-4. Catat **waktu nyata** yang dibutuhkan → bandingkan dengan RTO 4 jam.
-5. Perbarui *runbook* bila ada langkah yang ternyata tidak sesuai.
+**PostgreSQL, bukan `mysqldump`** (KEP-022). Skrip menolak berjalan bila
+`DB_CONNECTION` bukan `pgsql`, dan itu disengaja: menghasilkan cadangan lewat
+jalur yang tidak diuji gerbang CI mana pun lebih berbahaya daripada berhenti
+dengan pesan yang jelas.
+
+Yang berubah dari rancangan MySQL, satu per satu:
+
+| MySQL (rancangan lama) | PostgreSQL (yang berjalan) | Mengapa |
+|---|---|---|
+| `mysqldump --single-transaction` | `pg_dump --serializable-deferrable` | potret konsisten tanpa mengunci penulis |
+| `--hex-blob` | tidak perlu | kolom `bytea` (NIK terenkripsi, ADR-004) ikut apa adanya dalam format `custom` |
+| cek `"Dump completed"` di ekor berkas | `pg_restore --list` | format `custom` menyimpan daftar isi di ujung berkas, jadi dump terpotong **gagal dibaca**, bukan terbaca separuh |
+| `binlog` | arsip WAL (`archive_mode=on`) | padanan langsung; tanpanya RPO 1 jam di §6.1 tidak terpenuhi oleh dump harian saja |
+| `gzip -9` lalu `age` | `--compress=9` lalu `age` | sama |
+
+Tiga pemeriksaan yang ditambahkan karena ditemukan saat menguji skripnya,
+bukan saat merancangnya:
+
+1. **Versi `pg_dump` tidak boleh lebih tua daripada servernya.** `pg_dump` 16
+   menolak server 18 dan berhenti. Tanpa pemeriksaan di muka, bentuk
+   kegagalannya adalah cron 02.00 yang gagal setiap malam setelah PostgreSQL
+   dinaikkan versinya, sementara di mata operator yang berubah hanyalah
+   "cadangan tiba-tiba berhenti".
+2. **Kredensial diekspor sebelum alat apa pun dipanggil.** `psql` tanpa
+   `PGPASSWORD` tidak gagal melainkan **meminta** kata sandi, dan di cron yang
+   tidak punya terminal ia menggantung selamanya — cadangan yang tidak pernah
+   selesai dan tidak pernah berteriak. Setiap `psql` juga dipanggil dengan `-w`.
+3. **Tabel inti harus benar-benar ada di dalam dump.** Dump yang berhasil
+   dibuat dari basis data yang **salah** (mis. basis data kosong bernama mirip)
+   lolos setiap pemeriksaan lain, termasuk pemeriksaan ukuran.
+
+**Yang sengaja TIDAK ikut dicadangkan:** `.env` dan seluruh kunci enkripsi PII
+(ADR-004, KEP-006). Kunci yang tersimpan bersama data yang dienkripsinya
+membuat enkripsi itu tidak ada artinya — siapa pun yang memperoleh satu berkas
+cadangan memperoleh NIK seluruh warga dalam bentuk terbaca. §6.1 menuliskannya
+sebagai syarat; kunci dicadangkan terpisah, di atas kertas, lihat
+`ops/runbook/pencadangan-kunci.md`. Berkas impor juga dikecualikan (R-20).
+
+> Untuk basis data > 5 GB, pertimbangkan cadangan fisik (`pg_basebackup` +
+> arsip WAL). Pada skala satu desa (< 1 GB) `pg_dump` sudah memadai: dump
+> penuh basis data pengembangan berukuran 176 KB dan selesai dalam hitungan
+> detik.
+
+### 6.3 Latihan pemulihan (kuartalan, **wajib**) — `scripts/pulihkan.sh`
+
+```bash
+BACKUP_PRIVATE_KEY_FILE=/media/brankas/age.key \
+  scripts/pulihkan.sh sid-db-20261226T020000Z.dump.age --ke sid_latihan_2026q4 --bandingkan
+```
+
+Skrip mengerjakan langkah 1–2 dan sebagian langkah 3: ia memulihkan ke basis
+data **baru** yang namanya wajib disebut sendiri (dan menolak bila sama dengan
+`PG_DATABASE` — latihan yang menimpa produksi bukan latihan), lalu menghitung
+baris tabel inti dan membandingkannya dengan sumber. Waktu nyata langkah 4
+dicetak di akhir.
+
+Yang **tetap dikerjakan dengan tangan**, karena tidak satu pun dapat dijawab
+sebuah angka: membuka 10 PDF surat dan mencocokkan *hash*-nya, mencoba masuk
+dengan satu akun, memeriksa angka statistik portal, dan memperbarui runbook
+bila ada langkah yang ternyata tidak sesuai.
+
+Satu pemeriksaan hanya mungkin dilakukan di sini dan tidak di tempat lain mana
+pun: `php artisan sid:verify-audit-chain` **pada hasil pemulihan**. Itulah
+satu-satunya bukti bahwa rantai *hash* audit (ADR-005, KEP-020) selamat
+melewati `pg_dump` dan `pg_restore`; kolom `bytea` yang rusak dalam perjalanan
+tidak akan terlihat dari mana pun selain dari sana.
 
 > Cadangan yang belum pernah dipulihkan harus dianggap **tidak ada**.
 
@@ -301,13 +321,52 @@ curl -fsS "$HEALTHCHECK_PING_URL"   # gagal mengirim ping → memicu peringatan
 | Log | Log JSON + Loki/`journald` | Terpusat, dapat dicari, retensi 90 hari |
 | Bisnis | Dashboard | Surat terbit/hari, pengajuan melewati SLA, pengaduan terbuka, pendaftaran warga menunggu verifikasi |
 
-**Endpoint kesehatan:**
+**Endpoint kesehatan** (terpasang — `App\Http\Controllers\HealthController`):
 ```
-GET /health        → 200 bila proses hidup (untuk load balancer)
-GET /health/ready  → memeriksa basis data, Redis, S3, Gotenberg
+GET /health        → 200 "ok", tanpa menyentuh basis data sama sekali
+GET /health/ready  → laporan per pemeriksaan; menuntut Authorization: Bearer <SID_HEALTH_TOKEN>
 ```
-`/health/ready` **tidak** boleh diekspos ke publik tanpa autentikasi — isinya
-membocorkan topologi internal.
+`/health` sengaja tidak menyentuh basis data: endpoint liveness yang ikut mati
+ketika basis data mati akan membuat *load balancer* mematikan aplikasi yang
+sebenarnya masih dapat menyajikan halaman galat yang benar.
+
+`/health/ready` menjawab **404, bukan 401**, untuk token yang salah maupun yang
+belum dipasang — keberadaan endpointnya pun tidak dikonfirmasi, dan pemasangan
+yang lupa mengisi `SID_HEALTH_TOKEN` gagal tertutup alih-alih membuka laporan
+topologi untuk umum. Tidak sehat → **503**, bukan 200 berisi kabar buruk:
+pemantauan membaca kode status, bukan badan jawaban.
+
+**Dari baris perintah** (cron, `healthcheck` kontainer, tangan petugas):
+```
+php artisan sid:periksa-kesehatan [--json] [--bagian=semua|dasar|penjadwal|pekerja]
+```
+| `--bagian` | Diperiksa | Dipakai |
+|---|---|---|
+| `dasar` | basis data, cache, penyimpanan, pekerjaan gagal | kontainer `app` |
+| `penjadwal` | detak penjadwal, detak eskalasi | kontainer `scheduler` |
+| `pekerja` | detak pekerja antrean, pekerjaan gagal | kontainer `worker` |
+| `semua` (bawaan) | seluruhnya | cron pemantauan dari luar |
+
+**Detak, dan mengapa bukan "periksa apakah prosesnya ada".** Penjadwal dan
+pekerja yang mati **tidak terlihat dari layar mana pun**: angka dashboard tetap
+benar, setiap halaman tetap terbuka, dan satu-satunya gejalanya adalah
+peringatan SLA pengaduan yang tidak pernah datang (docs/21 §7 butir 3).
+Memeriksa keberadaan proses pun tidak cukup — penjadwal yang hidup tetapi gagal
+melepas kunci, atau pekerja yang hidup tetapi tersangkut pada satu pekerjaan,
+keduanya tampak sehat dan tidak mengerjakan apa pun. Karena itu detak ditulis
+dari **dalam** pekerjaan yang benar-benar selesai: penjadwal tiap menit, dan
+pekerja lewat pekerjaan antrean yang hanya tercatat bila ada pekerja yang
+mengambilnya.
+
+Detak disimpan di cache. Konsekuensinya disengaja: Redis yang baru dinyalakan
+ulang kehilangan seluruh detak, dan pemeriksaan melaporkan "tidak diketahui"
+yang **diperlakukan sebagai GAGAL**. Alarm setelah Redis restart dapat
+dijelaskan dalam satu menit; alarm yang diam karena penanda waktunya hilang
+membuat penjadwal mati berbulan-bulan tanpa ada yang tahu.
+
+> `--dry-run` pada `sid:eskalasi-pengaduan` **tidak** mencatat detak. Sekali
+> jalan untuk melihat-lihat akan membuat pemantauan menyatakan eskalasi sehat
+> selama empat hari berikutnya padahal tidak ada satu notifikasi pun terkirim.
 
 **Peringatan (lihat juga dokumen 08 §8):**
 | Tingkat | Kanal | Contoh |
@@ -349,7 +408,10 @@ Lokasi: `ops/runbook/`. Setiap *runbook* memuat gejala, diagnosis, tindakan, dan
 | Surat gagal dibuat | Cek Gotenberg → cek galat template → cek S3 |
 | Dugaan kebocoran data | **Ikuti dokumen 08 §9 — jangan bertindak sendiri** |
 | Perlu *rollback* | `./ops/rollback.sh production` → verifikasi → beri tahu PO |
-| Permintaan pemulihan data | Verifikasi wewenang pemohon → pulihkan ke lingkungan terpisah → ambil data yang diperlukan |
+| Permintaan pemulihan data | Verifikasi wewenang pemohon → `scripts/pulihkan.sh … --ke sid_pemulihan_<tanggal>` (lingkungan terpisah) → ambil data yang diperlukan |
+| Eskalasi pengaduan tidak pernah datang | `php artisan sid:periksa-kesehatan --bagian=penjadwal` → cek kontainer `scheduler` → cek Redis (detak hilang setelah restart) |
+| Pekerjaan antrean tidak diambil | `php artisan sid:periksa-kesehatan --bagian=pekerja` → cek kontainer `worker` → `php artisan queue:failed` |
+| Cadangan semalam tidak mengirim ping | Jalankan `scripts/cadangan.sh` dengan tangan dan baca pesannya — versi `pg_dump`, kredensial, dan kuota penyedia adalah tiga sebab yang paling sering |
 
 ---
 

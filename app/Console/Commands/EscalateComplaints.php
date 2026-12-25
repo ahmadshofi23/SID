@@ -6,6 +6,7 @@ namespace App\Console\Commands;
 
 use App\Repositories\ComplaintRepository;
 use App\Services\Complaint\ComplaintService;
+use App\Services\Ops\Heartbeat;
 use Illuminate\Console\Command;
 
 /**
@@ -36,17 +37,27 @@ final class EscalateComplaints extends Command
 
     protected $description = 'Menaikkan prioritas & memberi tahu petugas untuk pengaduan yang melewati SLA (FR-PGD-06)';
 
-    public function handle(ComplaintRepository $complaints, ComplaintService $service): int
-    {
+    public function handle(
+        ComplaintRepository $complaints,
+        ComplaintService $service,
+        Heartbeat $detak,
+    ): int {
+        $dryRun = (bool) $this->option('dry-run');
         $overdue = $complaints->overdueForEscalation();
 
         if ($overdue->isEmpty()) {
             $this->info('Tidak ada pengaduan yang melewati batas waktu.');
 
+            /*
+             * Tidak ada yang dieskalasi TETAP detak: yang dipantau adalah
+             * apakah perintahnya berjalan, bukan apakah ada yang terlambat.
+             * Hari tanpa keterlambatan adalah hari baik, bukan hari di mana
+             * pemantauan harus menyalakan alarm.
+             */
+            $this->catatDetak($detak, $dryRun);
+
             return self::SUCCESS;
         }
-
-        $dryRun = (bool) $this->option('dry-run');
         $escalated = 0;
 
         foreach ($overdue as $complaint) {
@@ -71,6 +82,29 @@ final class EscalateComplaints extends Command
             ? sprintf('%d pengaduan akan dieskalasi (dry-run).', $overdue->count())
             : sprintf('%d pengaduan dieskalasi.', $escalated));
 
+        $this->catatDetak($detak, $dryRun);
+
         return self::SUCCESS;
+    }
+
+    /**
+     * Detak eskalasi — dibaca App\Services\Ops\HealthReport (docs/10 §7).
+     *
+     * Ditulis oleh PERINTAHNYA, bukan oleh penjadwal lewat `->after()`:
+     * petugas yang menjalankannya dengan tangan pun membuktikan hal yang
+     * sama, dan hook pada jadwal tidak ikut berjalan saat itu.
+     *
+     * `--dry-run` SENGAJA tidak mencatat detak. Sekali jalan untuk melihat-lihat
+     * akan membuat pemantauan menyatakan eskalasi sehat selama empat hari
+     * berikutnya, padahal tidak ada satu notifikasi pun yang terkirim — persis
+     * kebohongan yang tidak akan diperiksa ulang siapa pun.
+     */
+    private function catatDetak(Heartbeat $detak, bool $dryRun): void
+    {
+        if ($dryRun) {
+            return;
+        }
+
+        $detak->catat(Heartbeat::ESKALASI);
     }
 }
