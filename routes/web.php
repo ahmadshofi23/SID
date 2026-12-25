@@ -39,6 +39,7 @@ use App\Http\Controllers\Population\StatisticsController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\Portal\PostController;
 use App\Http\Controllers\Portal\PwaController;
+use App\Http\Controllers\Portal\SearchController;
 use App\Http\Controllers\Portal\SitemapController;
 use App\Http\Controllers\Report\ExportController;
 use App\Http\Controllers\Report\ReportController;
@@ -104,6 +105,23 @@ Route::controller(PortalController::class)->group(function (): void {
         ->whereIn('jenis', ['berita', 'pengumuman', 'agenda'])
         ->name('portal.tulisan');
 });
+
+/*
+ | Pencarian isi portal (FR-PRT-09). DI LUAR grup di atas karena pengendalinya
+ | sendiri, dan dengan dua pagar yang tidak dimiliki halaman portal lain:
+ |
+ |   - `throttle:30,1` — pencarian memindai tabel `posts` sepenuhnya
+ |     (PortalSearchService menjelaskan mengapa `LIKE`, bukan indeks teks
+ |     penuh). Tanpa pagar, satu peramban yang memuat ulang terus-menerus
+ |     cukup untuk membuat portal berat, tanpa perlu niat jahat.
+ |
+ |   - DIDAFTARKAN SEBELUM `{jenis}/{slug}`? Tidak perlu: ruas itu dibatasi
+ |     whereIn ke tiga jenis tulisan, jadi `/cari` tidak pernah tersangkut
+ |     di sana. Pembatasan itu yang membuat rute ini aman ditaruh di bawah.
+ */
+Route::get('cari', SearchController::class)
+    ->middleware('throttle:30,1')
+    ->name('portal.cari');
 
 /*
  | Peta situs & robots dibangkitkan, bukan berkas statis: daftar layanan

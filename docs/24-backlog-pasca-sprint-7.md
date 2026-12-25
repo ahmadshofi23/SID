@@ -371,7 +371,7 @@ Kebutuhan berprioritas M/S di docs/03 yang belum punya implementasi.
 | Kebutuhan | Keadaan di kode |
 |-----------|-----------------|
 | FR-LAP-07 Ekspor Excel; ekspor besar asinkron (NFR-PERF-08) | Semua ekspor CSV sinkron |
-| FR-PRT-06 Galeri · FR-PRT-07 Unduhan dokumen publik · FR-PRT-09 Pencarian portal · FR-PRT-10 APBDes | `posts` hanya berita/pengumuman/agenda |
+| FR-PRT-06 Galeri · FR-PRT-07 Unduhan dokumen publik · FR-PRT-10 APBDes | `posts` hanya berita/pengumuman/agenda; FR-PRT-09 **selesai** (§4 Gelombang 3 butir 12) |
 | FR-PRT-05 Statistik interaktif | Tabel statis (dibenarkan docs/11 §4 butir 11, tetap menyimpang dari SRS) |
 | Halaman Kebijakan Privasi (docs/08 §2, wajib sebelum go-live) | ✅ **Selesai** (§4 Gelombang 1 butir 5) — `/kebijakan-privasi` |
 
@@ -470,7 +470,7 @@ ketergantungannya.
 | # | Butir | Rujukan | Perkiraan |
 |---|-------|---------|-----------|
 | 11 | Unduhan dokumen publik & galeri | FR-PRT-07, 06 | 3 hari |
-| 12 | Pencarian isi portal | FR-PRT-09 | 1 hari |
+| 12 | ✅ Pencarian isi portal | FR-PRT-09 | selesai |
 | 13 | ✅ Pengelolaan tabel referensi | FR-ADM-09 | selesai |
 | 14 | ✅ Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | selesai |
 | 15 | Uji E2E peramban untuk E2E-01, 02, 06 (paling akhir, setelah fitur stabil) | docs/09 §4.4 | 3 hari |
@@ -501,6 +501,40 @@ ketergantungannya.
 > pemakaiannya hanya menghitung wilayahnya sendiri, sehingga penjagaan nomor 2
 > akan melemah diam-diam. Ditulis di layanan, bukan dibiarkan bersandar pada
 > matriks RBAC yang dapat berubah.
+
+> **Butir 12 — dikerjakan 26 Desember 2026.** `/cari` mencari tulisan terbit,
+> standar pelayanan yang dibuka ke publik, dan daftar tetap halaman statis.
+> Formulir GET biasa di kerangka portal dan di halaman hasil, jadi tetap
+> berfungsi tanpa JavaScript (docs/07 §7, KEP-016) dan hasilnya punya alamat
+> yang dapat dibagikan.
+>
+> **`LIKE`, bukan indeks teks penuh,** karena mesin produksi belum diputuskan
+> (KEP-022 pertanyaan 1): PostgreSQL memakai `to_tsvector`, MySQL memakai
+> `MATCH … AGAINST`, dan keduanya berbeda sintaks maupun hasil. Harganya
+> dikatakan di dalam kodenya: `lower(kolom) LIKE '%kata%'` tidak dapat memakai
+> indeks, jadi setiap pencarian memindai `posts` sepenuhnya — sepadan pada
+> ratusan tulisan, dan rute ini dibatasi `throttle:30,1` agar pemuatan ulang
+> beruntun tidak membuat portal berat. Bila `posts` melewati sekitar 10.000
+> baris, gantilah dengan indeks teks penuh milik mesin yang sudah dipilih.
+>
+> Tiga hal yang ditemukan saat mengerjakannya:
+>
+> 1. `LIKE` biasa **peka huruf besar-kecil di PostgreSQL tetapi tidak di
+>    MySQL**. Pencarian "Posyandu" akan bekerja di komputer pengembang dan
+>    diam-diam tidak menemukan apa pun di server. Karena itu `lower()` di kedua
+>    sisi, bukan `LIKE` polos maupun `ILIKE` yang hanya ada di PostgreSQL.
+> 2. `requirements` pada `letter_types` adalah **kolom JSON**:
+>    `coalesce(requirements, '')` yang lazim untuk kolom teks membuat
+>    PostgreSQL menolak seluruh kueri. Katalog surat hanya 22 baris, jadi
+>    penyaringannya dipindah ke PHP — sekalian membaca `label` tiap syarat,
+>    yang memang kalimat yang diketik warga.
+> 3. Halaman hasil diberi `noindex, follow` dan tidak masuk peta situs: setiap
+>    kata kunci menghasilkan alamat baru dengan isi yang itu-itu juga, dan
+>    mesin pencari menghitungnya sebagai halaman tipis (FR-PRT-08).
+>
+> Penyorotan kata kunci meng-escape teks LEBIH DAHULU, barulah `<mark>`
+> disisipkan — urutan sebaliknya menjadikan potongan hasil pencarian jalan
+> masuk HTML ke halaman publik.
 
 **Sengaja ditaruh rendah:** editor WYSIWYG template dan pencarian toleran salah
 ketik. Keduanya kenyamanan, bukan penghalang; katalog 22 template bawaan sudah

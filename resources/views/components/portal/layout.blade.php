@@ -11,6 +11,14 @@
     'parent' => null,
     /* Label kecil di atas judul: "Standar pelayanan", "Agenda", dan sejenisnya. */
     'eyebrow' => null,
+    /*
+     * Halaman portal HARUS terindeks (FR-PRT-08) — itu bawaannya. Satu
+     * pengecualian: halaman hasil pencarian. Setiap kata kunci menghasilkan
+     * alamat baru dengan isi yang itu-itu juga, dan mesin pencari
+     * menghitungnya sebagai halaman tipis yang menggerus peringkat halaman
+     * yang sungguh berisi.
+     */
+    'robots' => 'index, follow',
 ])
 
 {{--
@@ -87,7 +95,7 @@
 
     <title>{{ $judulLengkap }}</title>
     <meta name="description" content="{{ $deskripsi }}">
-    <meta name="robots" content="index, follow">
+    <meta name="robots" content="{{ $robots }}">
     <link rel="canonical" href="{{ url()->current() }}">
 
     {{-- Open Graph: dipakai saat tautan desa dibagikan di WhatsApp, yang di
@@ -260,8 +268,26 @@
             </ul>
         </nav>
 
+        {{--
+          Kotak pencarian (FR-PRT-09). Formulir GET biasa: tanpa JavaScript ia
+          tetap mengirim, dan hasilnya punya alamat yang dapat dibagikan.
+          `name="q"` disamakan dengan konvensi mesin pencari agar tautan
+          /cari?q=… dapat ditulis tangan.
+        --}}
+        <form action="{{ route('portal.cari') }}" method="get"
+              class="ml-auto hidden items-center lg:flex" role="search">
+            <label for="cari-portal" class="sr-only">Cari isi portal</label>
+            <input id="cari-portal" type="search" name="q" value="{{ request('q') }}"
+                   placeholder="Cari…" maxlength="80"
+                   class="w-40 rounded-full border border-line bg-surface px-3.5 py-2 text-sm
+                          placeholder:text-content-tertiary focus:w-52 focus:border-accent
+                          focus:outline-none focus:ring-2 focus:ring-accent-soft"
+                   style="transition: width .15s ease">
+            <button type="submit" class="sr-only">Cari</button>
+        </form>
+
         <a href="{{ auth()->check() ? route('warga.ajukan') : route('portal.layanan') }}"
-           class="ml-auto hidden items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft lg:inline-flex">
+           class="ml-3 hidden items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft lg:inline-flex">
             Ajukan surat
             <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                  stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
@@ -298,6 +324,19 @@
                             </a>
                         </li>
                     @endforeach
+                    <li class="my-1 border-t border-line"></li>
+                    {{-- Di ponsel kotak pencarian ikut ke dalam menu: header
+                         sempit sudah terisi lambang dan tombol menu. --}}
+                    <li class="px-1 py-1">
+                        <form action="{{ route('portal.cari') }}" method="get" role="search">
+                            <label for="cari-portal-ponsel" class="sr-only">Cari isi portal</label>
+                            <input id="cari-portal-ponsel" type="search" name="q" value="{{ request('q') }}"
+                                   placeholder="Cari isi portal…" maxlength="80"
+                                   class="w-full rounded-lg border border-line bg-surface px-3 py-2 text-sm
+                                          placeholder:text-content-tertiary focus:border-accent focus:outline-none">
+                            <button type="submit" class="sr-only">Cari</button>
+                        </form>
+                    </li>
                     <li class="my-1 border-t border-line"></li>
                     <li>
                         <a href="{{ route('surat.lacak') }}"
