@@ -36,6 +36,8 @@ use App\Http\Controllers\Population\MutationController;
 use App\Http\Controllers\Population\RegionController;
 use App\Http\Controllers\Population\ResidentController;
 use App\Http\Controllers\Population\StatisticsController;
+use App\Http\Controllers\Portal\DocumentController;
+use App\Http\Controllers\Portal\GalleryController;
 use App\Http\Controllers\Portal\PortalController;
 use App\Http\Controllers\Portal\PostController;
 use App\Http\Controllers\Portal\PwaController;
@@ -98,6 +100,22 @@ Route::controller(PortalController::class)->group(function (): void {
      | /berita/{slug} menghasilkan 404, supaya satu tulisan hanya punya satu
      | alamat yang dapat dibagikan dan diindeks.
      */
+    /*
+     | Dokumen publik & galeri (FR-PRT-07, FR-PRT-06).
+     |
+     | `dokumen/{slug}` DISAJIKAN LEWAT PHP, bukan tautan langsung ke berkas:
+     | berkasnya ada di disk privat justru supaya status terbitnya diperiksa
+     | pada setiap permintaan. Lihat PortalController::unduhDokumen().
+     |
+     | Didaftarkan SEBELUM `{jenis}/{slug}` tidak diperlukan — ruas itu
+     | dibatasi whereIn ke tiga jenis tulisan — tetapi ditaruh di sini supaya
+     | seluruh rute konten publik terbaca berurutan.
+     */
+    Route::get('dokumen', 'dokumen')->name('portal.dokumen');
+    Route::get('dokumen/{slug}', 'unduhDokumen')->name('portal.dokumen.unduh');
+    Route::get('galeri', 'galeri')->name('portal.galeri');
+    Route::get('galeri/{slug}', 'album')->name('portal.galeri.album');
+
     Route::get('berita', 'berita')->name('portal.berita');
     Route::get('pengumuman', 'pengumuman')->name('portal.pengumuman');
     Route::get('agenda', 'agenda')->name('portal.agenda');
@@ -783,6 +801,49 @@ Route::middleware('auth')->group(function (): void {
             ->middleware('izin:portal.kelola')->name('portal-konten.update');
         Route::delete('{id}', [PostController::class, 'destroy'])
             ->middleware('izin:portal.kelola')->name('portal-konten.destroy');
+    });
+
+    /* ------------- Dokumen publik & galeri (Sprint 8) ------------------
+     | FR-PRT-07, FR-PRT-06. Pembagian izinnya sama persis dengan konten
+     | portal: `portal.lihat` membaca, `portal.kelola` menyunting, dan
+     | `portal.terbitkan` TIDAK dipasang sebagai middleware — rutenya sama
+     | untuk menyimpan draf dan menerbitkan, jadi pemeriksaannya ada di
+     | pengendali (DocumentController::validated, GalleryController).
+     */
+    Route::prefix('portal/dokumen')->group(function (): void {
+        Route::get('/', [DocumentController::class, 'index'])
+            ->middleware('izin:portal.lihat')->name('portal-dokumen.index');
+        Route::get('tambah', [DocumentController::class, 'create'])
+            ->middleware('izin:portal.kelola')->name('portal-dokumen.create');
+        Route::post('/', [DocumentController::class, 'store'])
+            ->middleware('izin:portal.kelola')->name('portal-dokumen.store');
+        Route::get('{id}/ubah', [DocumentController::class, 'edit'])
+            ->middleware('izin:portal.kelola')->name('portal-dokumen.edit');
+        Route::post('{id}', [DocumentController::class, 'update'])
+            ->middleware('izin:portal.kelola')->name('portal-dokumen.update');
+        Route::delete('{id}', [DocumentController::class, 'destroy'])
+            ->middleware('izin:portal.kelola')->name('portal-dokumen.destroy');
+    });
+
+    Route::prefix('portal/galeri')->group(function (): void {
+        Route::get('/', [GalleryController::class, 'index'])
+            ->middleware('izin:portal.lihat')->name('portal-galeri.index');
+        Route::get('tambah', [GalleryController::class, 'create'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.create');
+        Route::post('/', [GalleryController::class, 'store'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.store');
+        Route::get('{id}/ubah', [GalleryController::class, 'edit'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.edit');
+        Route::post('{id}', [GalleryController::class, 'update'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.update');
+        Route::post('{id}/foto', [GalleryController::class, 'addPhotos'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.foto');
+        Route::post('{id}/video', [GalleryController::class, 'addVideo'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.video');
+        Route::delete('{id}/isi/{itemId}', [GalleryController::class, 'destroyItem'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.isi.destroy');
+        Route::delete('{id}', [GalleryController::class, 'destroy'])
+            ->middleware('izin:portal.kelola')->name('portal-galeri.destroy');
     });
 
     Route::prefix('jenis-surat')->group(function (): void {

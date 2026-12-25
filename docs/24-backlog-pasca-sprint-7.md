@@ -371,7 +371,7 @@ Kebutuhan berprioritas M/S di docs/03 yang belum punya implementasi.
 | Kebutuhan | Keadaan di kode |
 |-----------|-----------------|
 | FR-LAP-07 Ekspor Excel; ekspor besar asinkron (NFR-PERF-08) | Semua ekspor CSV sinkron |
-| FR-PRT-06 Galeri · FR-PRT-07 Unduhan dokumen publik · FR-PRT-10 APBDes | `posts` hanya berita/pengumuman/agenda; FR-PRT-09 **selesai** (§4 Gelombang 3 butir 12) |
+| FR-PRT-10 Halaman transparansi APBDes | Fase 2; dokumen APBDes sendiri sudah dapat diunggah & diunduh (butir 11) |
 | FR-PRT-05 Statistik interaktif | Tabel statis (dibenarkan docs/11 §4 butir 11, tetap menyimpang dari SRS) |
 | Halaman Kebijakan Privasi (docs/08 §2, wajib sebelum go-live) | ✅ **Selesai** (§4 Gelombang 1 butir 5) — `/kebijakan-privasi` |
 
@@ -469,7 +469,7 @@ ketergantungannya.
 
 | # | Butir | Rujukan | Perkiraan |
 |---|-------|---------|-----------|
-| 11 | Unduhan dokumen publik & galeri | FR-PRT-07, 06 | 3 hari |
+| 11 | ✅ Unduhan dokumen publik & galeri | FR-PRT-07, 06 | selesai |
 | 12 | ✅ Pencarian isi portal | FR-PRT-09 | selesai |
 | 13 | ✅ Pengelolaan tabel referensi | FR-ADM-09 | selesai |
 | 14 | ✅ Skrip cadangan + *health check* penjadwal & worker (operasional, dapat paralel) | FR-ADM-10, docs/10 §6 | selesai |
@@ -535,6 +535,55 @@ ketergantungannya.
 > Penyorotan kata kunci meng-escape teks LEBIH DAHULU, barulah `<mark>`
 > disisipkan — urutan sebaliknya menjadikan potongan hasil pencarian jalan
 > masuk HTML ke halaman publik.
+
+> **Butir 11 — dikerjakan 26 Desember 2026.** Dua tabel baru beserta layarnya:
+> `public_documents` (`/dokumen`, panel `/portal/dokumen`) dan
+> `gallery_albums` + `gallery_items` (`/galeri`, panel `/portal/galeri`).
+> Pembagian izinnya sama persis dengan konten portal — `portal.lihat`,
+> `portal.kelola`, `portal.terbitkan` — dan pemisahan kewenangan terbit
+> berlaku DUA ARAH, termasuk pada penghapusan yang sedang terbit.
+>
+> **Berkas dokumen disimpan di disk PRIVAT dan disajikan lewat PHP.** Dokumen
+> punya status terbit, dan Perdes yang masih draf tidak boleh dapat diambil.
+> Berkas di `storage/app/public` tertaut ke web root: begitu lintasannya pernah
+> bocor, ia dapat diunduh selamanya — bahkan setelah statusnya dikembalikan
+> menjadi draf karena ternyata keliru. Biayanya satu permintaan PHP per
+> unduhan, dan itu sepadan. Foto galeri sebaliknya tetap di disk publik: ia
+> tampil di dalam `<img>` pada halaman yang sudah terbit, dan menyajikan
+> puluhan foto lewat PHP adalah cara termahal untuk yang paling sering
+> dilakukan.
+>
+> **Foto diunggah, video ditautkan.** Satu video kegiatan sepuluh menit
+> berukuran ratusan megabita dan menuntut transcoding serta kuota pita yang
+> tidak dimiliki hosting desa (docs/01 §6). Tautannya pun dibuka sebagai tautan
+> keluar, bukan disemat: penyematan menuntut `frame-src` pihak ketiga pada CSP
+> dan memasang pelacak YouTube pada halaman pemerintah desa yang kebijakan
+> privasinya menjanjikan sebaliknya (docs/08 §2). Situsnya dibatasi daftar
+> putih, dicocokkan ke host yang sudah diurai — `youtube.com.penipu.example`
+> memuat "youtube.com" sebagai teks.
+>
+> Tiga keputusan kecil yang disengaja:
+>
+> 1. **DocumentStore terpisah dari ImageStore.** ImageStore melewatkan setiap
+>    berkas ke ImageMetadataStripper, yang membongkar dan menyusun ulang
+>    gambar; PDF tidak boleh diperlakukan begitu — dokumen bernilai hukum yang
+>    berubah satu bita pun tidak lagi sama dengan yang ditandatangani. Yang
+>    TIDAK dilakukan juga dicatat: metadata PDF tidak dibuang, dan itu harus
+>    ditinjau ulang bila suatu saat berkas warga masuk lewat jalur ini.
+> 2. **Nama unduhan berasal dari judul,** bukan dari nama berkas yang
+>    diunggah. Di disk namanya tetap UUID: nama kiriman dapat memuat "../" dan
+>    dapat bertabrakan, sedangkan "Scan_20260112 (3).pdf" adalah nama yang akan
+>    mendarat di folder unduhan warga.
+> 3. **Dokumen tidak masuk peta situs,** halaman daftarnya iya. Tiap entri
+>    dokumen adalah berkas PDF yang disajikan lewat PHP; mengundang perayap ke
+>    sana berarti setiap perayap mengunduh setiap dokumen.
+>
+> Menghapus dokumen atau album benar-benar menghapus berkasnya dari
+> penyimpanan — barisnya tetap di-soft-delete demi jejak audit. Unggahan foto
+> memeriksa SELURUH berkas lebih dahulu sebelum satu pun disimpan: tanpa itu,
+> unggahan sepuluh foto yang berkas kedelapannya ditolak meninggalkan tujuh
+> foto tersimpan, petugas menekan unggah ulang, dan tujuh foto itu masuk dua
+> kali. Keduanya ikut ditemukan lewat pencarian portal (butir 12).
 
 **Sengaja ditaruh rendah:** editor WYSIWYG template dan pencarian toleran salah
 ketik. Keduanya kenyamanan, bukan penghalang; katalog 22 template bawaan sudah

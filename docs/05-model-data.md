@@ -972,6 +972,17 @@ CREATE TABLE settings (
 > `key` adalah kata kunci MySQL — **wajib** ditulis dalam *backtick*. Bila ingin
 > menghindarinya, ubah nama kolom menjadi `setting_key`.
 
+> **Dokumen publik & galeri (FR-PRT-07, FR-PRT-06).** `public_documents`,
+> `gallery_albums`, dan `gallery_items` lahir pada butir 11 docs/24; DDL-nya
+> ada di `database/migrations/2026_01_13_000100_*`. Tiga hal yang perlu
+> diketahui sebelum membacanya: berkas dokumen disimpan di disk PRIVAT dan
+> disajikan lewat rute yang memeriksa status terbit pada setiap permintaan
+> (berkas di disk publik yang lintasannya bocor tetap dapat diunduh selamanya);
+> `gallery_items.type` memisahkan foto yang diunggah dari video yang hanya
+> DITAUTKAN; dan `public_documents.category` adalah daftar tetap di model,
+> bukan tabel `ref_*`, karena isinya jenis produk hukum yang namanya ditentukan
+> peraturan di atas desa.
+
 > **Tabel operasional tidak diturunkan DDL-nya di dokumen ini.** `import_jobs`
 > (FR-PDK-11) dan `export_jobs` (FR-LAP-07) menyimpan *pekerjaan*, bukan data
 > desa: bentuknya mengikuti kode yang menjalankannya dan berubah bersamanya,

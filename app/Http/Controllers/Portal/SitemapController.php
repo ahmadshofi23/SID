@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Portal;
 
 use App\Http\Controllers\Controller;
+use App\Models\GalleryAlbum;
 use App\Services\Portal\PortalService;
 use Illuminate\Http\Response;
 
@@ -44,6 +45,8 @@ final class SitemapController extends Controller
         ['route' => 'portal.berita', 'priority' => '0.8', 'changefreq' => 'weekly'],
         ['route' => 'portal.pengumuman', 'priority' => '0.8', 'changefreq' => 'weekly'],
         ['route' => 'portal.agenda', 'priority' => '0.7', 'changefreq' => 'weekly'],
+        ['route' => 'portal.dokumen', 'priority' => '0.7', 'changefreq' => 'monthly'],
+        ['route' => 'portal.galeri', 'priority' => '0.5', 'changefreq' => 'monthly'],
         ['route' => 'portal.layanan.detail', 'priority' => '0.8', 'changefreq' => 'monthly'],
         ['route' => 'portal.profil', 'priority' => '0.7', 'changefreq' => 'yearly'],
         ['route' => 'portal.pemerintahan', 'priority' => '0.7', 'changefreq' => 'yearly'],
@@ -90,6 +93,23 @@ final class SitemapController extends Controller
                 'priority' => '0.6',
                 'changefreq' => 'monthly',
                 'lastmod' => $tulisan->updated_at->toAtomString(),
+            ];
+        }
+
+        /*
+         * Album galeri yang terbit. Dokumen publik TIDAK dimasukkan: tiap
+         * entrinya adalah berkas PDF yang disajikan lewat PHP, dan mengundang
+         * perayap ke sana berarti setiap perayap mengunduh setiap dokumen —
+         * puluhan megabita tiap kali, dan penghitung unduhan yang menjadi
+         * omong kosong. Halaman daftar `portal.dokumen` sudah masuk peta situs
+         * dan dari sanalah dokumennya ditemukan.
+         */
+        foreach (GalleryAlbum::query()->published()->get() as $album) {
+            $urls[] = [
+                'loc' => route('portal.galeri.album', $album->slug),
+                'priority' => '0.4',
+                'changefreq' => 'yearly',
+                'lastmod' => $album->updated_at->toAtomString(),
             ];
         }
 

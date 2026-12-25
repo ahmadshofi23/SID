@@ -4,8 +4,10 @@ declare(strict_types=1);
 
 namespace App\Services\Portal;
 
+use App\Models\GalleryAlbum;
 use App\Models\LetterType;
 use App\Models\Post;
+use App\Models\PublicDocument;
 use Illuminate\Contracts\Pagination\LengthAwarePaginator;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Support\Collection;
@@ -15,9 +17,9 @@ use Illuminate\Support\Str;
 /**
  * Pencarian isi portal — FR-PRT-09.
  *
- * APA YANG DICARI, dan mengapa hanya ini: tulisan terbit (berita, pengumuman,
- * agenda), standar pelayanan yang dibuka ke publik, dan daftar tetap halaman
- * statis. Tidak ada satu pun sumber yang menyentuh `residents` — penjagaan
+ * APA YANG DICARI: tulisan terbit (berita, pengumuman, agenda), dokumen publik
+ * terbit, album galeri terbit, standar pelayanan yang dibuka ke publik, dan
+ * daftar tetap halaman statis. Tidak ada satu pun sumber yang menyentuh `residents` — penjagaan
  * portal bukan middleware melainkan pilihan sumber data (routes/web.php).
  *
  * MENGAPA `LIKE`, BUKAN PENCARIAN TEKS PENUH
@@ -79,6 +81,18 @@ final class PortalSearchService
             'judul' => 'Pemerintahan Desa',
             'ringkas' => 'Struktur organisasi dan perangkat desa.',
             'kata' => 'pemerintahan perangkat struktur organisasi kepala desa sekretaris kaur kasi bpd',
+        ],
+        [
+            'route' => 'portal.dokumen',
+            'judul' => 'Dokumen Publik',
+            'ringkas' => 'Unduh Peraturan Desa, APBDes, dan laporan.',
+            'kata' => 'dokumen unduh perdes perkades apbdes laporan peraturan anggaran transparansi rpjmdes rkpdes',
+        ],
+        [
+            'route' => 'portal.galeri',
+            'judul' => 'Galeri Kegiatan',
+            'ringkas' => 'Foto dan video kegiatan desa.',
+            'kata' => 'galeri foto video dokumentasi kegiatan album acara',
         ],
         [
             'route' => 'portal.layanan',
@@ -196,6 +210,49 @@ final class PortalSearchService
                 return str_contains($teks, $kunci);
             })
             ->values();
+    }
+
+    /**
+     * Dokumen publik terbit yang cocok — tidak dipaginasi.
+     *
+     * Jumlah dokumen desa dihitung puluhan, bukan ribuan: satu daftar pendek
+     * sudah memuat seluruh hasil, dan memaginasinya berarti dua penomoran
+     * halaman pada satu layar yang saling menimpa parameternya.
+     *
+     * @return Collection<int, PublicDocument>
+     */
+    public function dokumen(string $kata): Collection
+    {
+        $pola = $this->pola($kata);
+
+        return PublicDocument::query()
+            ->published()
+            ->where(fn (Builder $q): Builder => $q
+                ->whereRaw('lower(title) like ?', [$pola])
+                ->orWhereRaw('lower(coalesce(description, \'\')) like ?', [$pola]))
+            ->orderByDesc('year')
+            ->orderBy('title')
+            ->get();
+    }
+
+    /**
+     * Album galeri terbit yang cocok.
+     *
+     * @return Collection<int, GalleryAlbum>
+     */
+    public function album(string $kata): Collection
+    {
+        $pola = $this->pola($kata);
+
+        return GalleryAlbum::query()
+            ->published()
+            ->with('items')
+            ->withCount('items')
+            ->where(fn (Builder $q): Builder => $q
+                ->whereRaw('lower(title) like ?', [$pola])
+                ->orWhereRaw('lower(coalesce(description, \'\')) like ?', [$pola]))
+            ->orderByDesc('event_date')
+            ->get();
     }
 
     /**

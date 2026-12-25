@@ -44,6 +44,8 @@ final class SearchController extends Controller
             'terlaluPendek' => $kata !== '' && ! $cukup,
             'tulisan' => $cukup ? $search->tulisan($kata) : null,
             'layanan' => $cukup ? $search->layanan($kata) : collect(),
+            'dokumen' => $cukup ? $search->dokumen($kata) : collect(),
+            'albumGaleri' => $cukup ? $search->album($kata) : collect(),
             'halaman' => $cukup ? $search->halaman($kata) : [],
         ]);
     }

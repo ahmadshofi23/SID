@@ -7,11 +7,16 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Http\Resources\ComplaintPresenter;
 use App\Models\Post;
+use App\Models\PublicDocument;
 use App\Repositories\ComplaintRepository;
 use App\Repositories\FamilyRepository;
 use App\Services\Population\StatisticsService;
+use App\Services\Portal\DocumentService;
+use App\Services\Portal\GalleryService;
 use App\Services\Portal\PortalService;
 use Illuminate\Contracts\View\View;
+use Illuminate\Support\Facades\Storage;
+use Symfony\Component\HttpFoundation\StreamedResponse;
 
 /**
  * Portal publik — FR-PRT-01, FR-PRT-04, FR-PRT-05, BR-20, BR-21, BR-23.
@@ -203,5 +208,68 @@ final class PortalController extends Controller
         $tulisan->increment('view_count');
 
         return view('portal.tulisan', ['tulisan' => $tulisan]);
+    }
+
+    /* ===================== Dokumen publik (FR-PRT-07) ==================== */
+
+    public function dokumen(DocumentService $documents): View
+    {
+        return view('portal.dokumen', [
+            'kelompok' => $documents->publishedByCategory(),
+            'tahun' => $documents->publishedYears(),
+            'kategoriLabels' => PublicDocument::CATEGORIES,
+        ]);
+    }
+
+    /**
+     * Unduh satu dokumen.
+     *
+     * DISAJIKAN LEWAT PHP, bukan tautan langsung ke berkas, dan itu seluruh
+     * alasan berkasnya disimpan di disk privat: status terbit dokumen harus
+     * diperiksa pada SETIAP permintaan. Berkas di disk publik yang lintasannya
+     * pernah bocor tetap dapat diunduh selamanya — termasuk Perdes yang
+     * statusnya sudah dikembalikan menjadi draf karena ternyata keliru.
+     */
+    public function unduhDokumen(string $slug, DocumentService $documents): StreamedResponse
+    {
+        $dokumen = $documents->findPublished($slug);
+
+        // 404, bukan 403: bagi warga, dokumen yang belum terbit dan dokumen
+        // yang tidak ada sama saja artinya (pola yang sama dengan layananDetail).
+        abort_if($dokumen === null, 404);
+
+        $disk = Storage::disk((string) config('sid.uploads.disk', 'local'));
+
+        /*
+         * Berkas yang hilang dari disk juga 404, bukan 500: ia terjadi ketika
+         * pencadangan dipulihkan tanpa folder penyimpanannya (docs/10 §6), dan
+         * halaman galat teknis pada portal publik tidak membantu siapa pun.
+         */
+        abort_unless($disk->exists($dokumen->file_path), 404);
+
+        $documents->recordDownload($dokumen);
+
+        return $disk->download($dokumen->file_path, $dokumen->file_name, [
+            'Content-Type' => 'application/pdf',
+            // nosniff sudah dipasang SecurityHeaders; ini memastikan peramban
+            // tidak menebak tipe lain dari isi berkas yang diunggah petugas.
+            'X-Content-Type-Options' => 'nosniff',
+        ]);
+    }
+
+    /* ======================== Galeri (FR-PRT-06) ========================= */
+
+    public function galeri(GalleryService $gallery): View
+    {
+        return view('portal.galeri', ['album' => $gallery->publishedAlbums()]);
+    }
+
+    public function album(string $slug, GalleryService $gallery): View
+    {
+        $album = $gallery->findPublishedAlbum($slug);
+
+        abort_if($album === null, 404);
+
+        return view('portal.galeri-album', ['album' => $album]);
     }
 }

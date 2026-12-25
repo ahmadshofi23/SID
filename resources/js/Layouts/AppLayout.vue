@@ -6,7 +6,7 @@ import {
     ChartColumn, ShieldAlert, Upload, Mail, FileCheck, Archive, Settings2,
     Menu, X, Sun, Moon, LogOut, ShieldCheck, Search, Newspaper, Globe, UserCheck,
     Megaphone, FileText, Landmark, BookUser, UsersRound, Hash, CircleUser, FilePen,
-    Table,
+    Table, Images,
 } from '@lucide/vue'
 import { usePageData } from '@/composables/usePage'
 import { useTheme } from '@/composables/useTheme'
@@ -145,6 +145,10 @@ const groups = computed<NavGroup[]>(() => [
         items: [
             { label: 'Konten Portal', route: '/portal/konten',
               pattern: '/portal/konten', icon: Newspaper, show: can('portal.lihat') },
+            { label: 'Dokumen Publik', route: '/portal/dokumen',
+              pattern: '/portal/dokumen', icon: FileText, show: can('portal.lihat') },
+            { label: 'Galeri Kegiatan', route: '/portal/galeri',
+              pattern: '/portal/galeri', icon: Images, show: can('portal.lihat') },
             /*
              * Tautan ke portal publik, sengaja ada di menu petugas: yang
              * menulis berita harus dapat melihat hasilnya seperti yang dilihat

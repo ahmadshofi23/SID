@@ -1,6 +1,7 @@
 {{-- Hasil pencarian isi portal — FR-PRT-09. --}}
 @php
-    $jumlah = ($tulisan?->total() ?? 0) + $layanan->count() + count($halaman);
+    $jumlah = ($tulisan?->total() ?? 0) + $layanan->count() + $dokumen->count()
+        + $albumGaleri->count() + count($halaman);
 @endphp
 
 <x-portal.layout
@@ -97,6 +98,51 @@
                                         {!! $search->sorot($jenis->description, $kata) !!}
                                     </p>
                                 @endif
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
+            @if ($dokumen->isNotEmpty())
+                <section class="mb-8" aria-labelledby="judul-dokumen">
+                    <h2 id="judul-dokumen" class="mb-3 text-sm font-semibold uppercase tracking-wide text-content-tertiary">
+                        Dokumen publik
+                    </h2>
+                    <ul class="space-y-2">
+                        @foreach ($dokumen as $satu)
+                            <li class="rounded-lg border border-line bg-surface p-3.5">
+                                <a href="{{ route('portal.dokumen.unduh', $satu->slug) }}" download
+                                   class="font-medium text-accent hover:underline">
+                                    {!! $search->sorot($satu->title, $kata, 120) !!}
+                                </a>
+                                <p class="mt-0.5 text-xs text-content-tertiary">
+                                    {{ $satu->categoryLabel() }}
+                                    @if ($satu->year) &middot; Tahun {{ $satu->year }} @endif
+                                    &middot; PDF {{ $satu->humanSize() }}
+                                </p>
+                            </li>
+                        @endforeach
+                    </ul>
+                </section>
+            @endif
+
+            @if ($albumGaleri->isNotEmpty())
+                <section class="mb-8" aria-labelledby="judul-album">
+                    <h2 id="judul-album" class="mb-3 text-sm font-semibold uppercase tracking-wide text-content-tertiary">
+                        Galeri kegiatan
+                    </h2>
+                    <ul class="space-y-2">
+                        @foreach ($albumGaleri as $satu)
+                            <li class="rounded-lg border border-line bg-surface p-3.5">
+                                <a href="{{ route('portal.galeri.album', $satu->slug) }}"
+                                   class="font-medium text-accent hover:underline">
+                                    {!! $search->sorot($satu->title, $kata, 120) !!}
+                                </a>
+                                <p class="mt-0.5 text-xs text-content-tertiary">
+                                    @if ($satu->event_date) {{ $satu->event_date->translatedFormat('j F Y') }} &middot; @endif
+                                    {{ $satu->items_count }} isi
+                                </p>
                             </li>
                         @endforeach
                     </ul>

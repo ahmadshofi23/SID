@@ -59,6 +59,8 @@
         ['label' => 'Berita', 'route' => 'portal.berita'],
         ['label' => 'Pengumuman', 'route' => 'portal.pengumuman'],
         ['label' => 'Agenda', 'route' => 'portal.agenda'],
+        ['label' => 'Galeri', 'route' => 'portal.galeri'],
+        ['label' => 'Dokumen', 'route' => 'portal.dokumen'],
         ['label' => 'Layanan', 'route' => 'portal.layanan'],
         ['label' => 'Statistik', 'route' => 'portal.statistik'],
         ['label' => 'Kontak', 'route' => 'portal.kontak'],
