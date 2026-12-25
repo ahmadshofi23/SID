@@ -141,6 +141,11 @@ jobs:
         run: |
           cp .env.example .env
           php artisan key:generate
+          # Perintah ini hanya MENCETAK kedua kunci untuk disalin manusia; ia
+          # tidak menulis .env. Dibiarkan di sini karena uji PHPUnit memperoleh
+          # kuncinya dari phpunit.xml — tetapi jangan membaca baris ini sebagai
+          # "kunci PII sudah terpasang". Lihat .github/workflows/e2e.yml, yang
+          # menjalankan server sungguhan dan karena itu harus menulisnya.
           php artisan sid:generate-pii-keys > /dev/null
 
       # DB_CONNECTION ditulis ulang di sini, bukan sekadar diwarisi dari

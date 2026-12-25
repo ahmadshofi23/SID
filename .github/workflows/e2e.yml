@@ -82,10 +82,17 @@ jobs:
         run: npx playwright install --with-deps chromium webkit
 
       - name: Siapkan lingkungan
+        # KUNCI PII BENAR-BENAR DITULIS KE .env DI SINI, tidak seperti di
+        # ci.yml. `sid:generate-pii-keys` hanya MENCETAK kedua kunci untuk
+        # disalin manusia — ia tidak menyentuh .env sama sekali. Pada ci.yml itu
+        # tidak jadi soal karena uji PHPUnit memperoleh kuncinya dari
+        # phpunit.xml; di sini yang berjalan adalah SERVER sungguhan, dan tanpa
+        # kedua kunci ini penyemaian berhenti pada penduduk pertama ("NIK
+        # tidak dapat dienkripsi") sebelum satu uji pun dimulai.
         run: |
           cp .env.example .env
           php artisan key:generate
-          php artisan sid:generate-pii-keys > /dev/null
+          php artisan sid:generate-pii-keys --no-ansi | grep -E '^PII_' >> .env
 
       - name: Tunjuk Chromium sebagai perender PDF
         # E2E-01 mengunduh PDF surat SUNGGUHAN, jadi perendernya harus ada.
