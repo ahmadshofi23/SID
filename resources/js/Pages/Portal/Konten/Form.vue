@@ -84,6 +84,19 @@ const statusOptions = computed<Record<string, string>>(() => {
 function submit(): void {
     const options = { forceFormData: true, preserveScroll: true }
 
+    /*
+     * Label diketik sebagai satu baris dipisah koma, tetapi PostController
+     * memvalidasinya sebagai larik. Pecah di sini — bukan di kolom isian —
+     * supaya penulis tetap melihat teks apa adanya selagi mengetik.
+     */
+    form.transform((data) => ({
+        ...data,
+        tags: String(data.tags)
+            .split(',')
+            .map((label) => label.trim())
+            .filter((label) => label !== ''),
+    }))
+
     if (p) {
         // POST, bukan PUT: unggahan multipart tidak terkirim lewat PUT di PHP.
         form.post(`/portal/konten/${p.id}`, options)

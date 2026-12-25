@@ -6,15 +6,13 @@ namespace App\Services\Portal;
 
 use App\Models\Post;
 use App\Services\Audit\AuditLogger;
-use App\Services\Upload\FileSignature;
+use App\Services\Upload\PublicImageStore;
 use App\Support\HtmlSanitizer;
 use App\Support\VillageTime;
 use Illuminate\Http\UploadedFile;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
-use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
 
 /**
  * Penyuntingan konten portal — FR-PRT-02, FR-PRT-03.
@@ -29,11 +27,18 @@ final class PostService
     public function __construct(
         private readonly HtmlSanitizer $sanitizer,
         private readonly AuditLogger $audit,
+        private readonly PublicImageStore $images,
     ) {}
 
-    /** Disk sampul: PUBLIK, berbeda dari lampiran syarat yang privat. */
-    private const COVER_DISK = 'public';
+    /**
+     * Sampul disimpan lewat PublicImageStore — disk publik, nama berkas
+     * dibangkitkan, tipe dibaca dari isi berkas. Aturan yang sama persis
+     * berlaku untuk foto perangkat desa dan logo desa; yang berbeda hanya
+     * batas ukuran di bawah ini.
+     */
+    private const COVER_DIRECTORY = 'portal/sampul';
 
+    /** 2 MB — sampul tampil sendirian di satu halaman, tidak berjajar. */
     private const COVER_MAX_BYTES = 2 * 1024 * 1024;
 
     /**
@@ -260,28 +265,7 @@ final class PostService
      */
     public function coverRejectionReason(UploadedFile $file): ?string
     {
-        if (! $file->isValid()) {
-            return 'Gambar gagal diunggah seluruhnya ('.$file->getErrorMessage().'). Coba unggah ulang.';
-        }
-
-        if ($file->getSize() > self::COVER_MAX_BYTES) {
-            return 'Ukuran gambar melebihi 2 MB. Perkecil dahulu — halaman portal '
-                .'dibatasi agar tetap ringan di jaringan desa.';
-        }
-
-        $signature = FileSignature::detect((string) $file->getRealPath());
-
-        /*
-         * PDF ditolak walau FileSignature menerimanya untuk lampiran surat:
-         * sampul berita dipasang di dalam <img>, dan PDF di sana hanya
-         * menghasilkan gambar rusak di halaman depan situs desa.
-         */
-        if ($signature === null || ! in_array($signature->extension, ['jpg', 'png'], true)) {
-            return 'Isi berkas bukan gambar JPG atau PNG. Mengubah nama berkas '
-                .'tidak mengubah isinya.';
-        }
-
-        return null;
+        return $this->images->rejectionReason($file, self::COVER_MAX_BYTES);
     }
 
     private function applyCover(Post $post, ?UploadedFile $cover): void
@@ -290,38 +274,14 @@ final class PostService
             return;
         }
 
-        $alasan = $this->coverRejectionReason($cover);
-        $signature = FileSignature::detect((string) $cover->getRealPath());
-
-        /*
-         * Dua syarat diperiksa bersama walau coverRejectionReason() sudah
-         * menutup keduanya: tanpa pemeriksaan null di sini, ekstensi berkas
-         * harus ditebak, dan tebakan yang salah menghasilkan .jpg berisi PNG
-         * yang gagal ditampilkan sebagian peramban.
-         */
-        if ($alasan !== null || $signature === null) {
-            throw ValidationException::withMessages([
-                'cover' => $alasan ?? 'Isi berkas bukan gambar JPG atau PNG.',
-            ]);
-        }
-
-        // Nama acak, bukan nama asli dari komputer petugas: nama berkas
-        // unggahan adalah masukan pengguna dan tidak boleh menjadi bagian URL.
-        $path = (string) $cover->storeAs(
-            'portal/sampul',
-            Str::uuid7()->toString().'.'.$signature->extension,
-            self::COVER_DISK,
+        $post->cover_path = $this->images->replace(
+            $post->cover_path, $cover, self::COVER_DIRECTORY, self::COVER_MAX_BYTES, 'cover'
         );
-
-        $this->deleteCover($post);
-        $post->cover_path = $path;
     }
 
     private function deleteCover(Post $post): void
     {
-        if ($post->cover_path !== null) {
-            Storage::disk(self::COVER_DISK)->delete($post->cover_path);
-            $post->cover_path = null;
-        }
+        $this->images->delete($post->cover_path);
+        $post->cover_path = null;
     }
 }

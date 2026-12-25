@@ -50,6 +50,7 @@ final class SitemapController extends Controller
         ['route' => 'portal.wilayah', 'priority' => '0.5', 'changefreq' => 'yearly'],
         ['route' => 'portal.statistik', 'priority' => '0.6', 'changefreq' => 'monthly'],
         ['route' => 'portal.kontak', 'priority' => '0.6', 'changefreq' => 'yearly'],
+        ['route' => 'portal.privasi', 'priority' => '0.4', 'changefreq' => 'yearly'],
     ];
 
     public function sitemap(PortalService $portal): Response

@@ -107,16 +107,25 @@ menyembunyikan menu adalah kenyamanan, bukan kontrol keamanan.
 ### 3.1 Warna
 Palet berangkat dari identitas pemerintahan: dapat dipercaya, tenang, tidak ramai.
 
+Warna utama adalah **biru tua "Biru Nusantara"**, bukan hijau desa seperti
+rancangan awal: tugas pertama halaman depan portal adalah menyatakan "ini situs
+resmi", dan biru tua adalah warna yang warga sudah kaitkan dengan papan kantor
+dan kop surat instansi. `--color-info` digeser ke sian karena alasan yang sama
+— kotak pemberitahuan biru di sebelah tautan biru membuat identitas dan status
+tidak dapat dibedakan. Nilai di bawah adalah nilai yang benar-benar dipakai di
+`resources/css/app.css`; setiap angka sudah diuji terhadap ambang WCAG AA pada
+latar tempat ia dipakai.
+
 | Token | Nilai | Penggunaan |
 |-------|-------|-----------|
-| `--color-primary` | `#1B5E3F` (hijau tua) | Tindakan utama, kop, tautan aktif |
-| `--color-primary-hover` | `#174F35` | *Hover* |
-| `--color-primary-soft` | `#E8F3ED` | Latar lembut, *badge* |
-| `--color-accent` | `#B8860B` (emas tua) | Penekanan, elemen resmi |
+| `--color-primary` | `#0E4C85` (biru tua) | Tindakan utama, kop, tautan aktif |
+| `--color-primary-hover` | `#0B3D6B` | *Hover* |
+| `--color-primary-soft` | `#ECF3FA` | Latar lembut, *badge* |
+| `--color-accent` | `#D9A520` (emas) | Penekanan, elemen resmi |
 | `--color-success` | `#15803D` | Berhasil, status selesai |
 | `--color-warning` | `#B45309` | Perlu perhatian, melewati SLA |
 | `--color-danger` | `#B91C1C` | Galat, tindakan destruktif |
-| `--color-info` | `#1D4ED8` | Informasi netral |
+| `--color-info` | `#0E7490` (sian) | Informasi netral |
 | `--color-text` | `#111827` | Teks utama |
 | `--color-text-muted` | `#4B5563` | Teks sekunder (kontras ≥ 4.5:1 di latar putih) |
 | `--color-border` | `#D1D5DB` | Garis pemisah |
@@ -127,7 +136,25 @@ Palet berangkat dari identitas pemerintahan: dapat dipercaya, tenang, tidak rama
 - Warna **tidak pernah** menjadi satu-satunya pembawa makna — status selalu
   disertai ikon **dan** teks (WCAG 1.4.1; penting karena buta warna lazim).
 - Kontras teks ≥ 4.5:1; teks besar ≥ 3:1; komponen UI ≥ 3:1.
-- Mode gelap: **Fase 2**, bukan prioritas (pengguna bekerja siang hari di kantor).
+- Mode gelap: **sudah ada** (token `.dark` di `resources/css/app.css`), dipilih
+  otomatis dari `prefers-color-scheme` dan dapat ditimpa petugas lewat tombol
+  di kepala halaman.
+
+**Urutan bidang di mode gelap.** Mode gelap bukan pembalikan mode terang. Dua
+aturan yang tidak boleh dilanggar ketika menambah layar baru:
+
+1. **Permukaan bernada biru merek, bukan abu netral.** Kop dan bidang sambutan
+   portal selalu biru tua; permukaan abu arang di sebelahnya membuat halaman
+   terbaca sebagai dua situs yang ditempel.
+2. **Rangka mundur, isi maju.** Urutannya tetap
+   `--color-surface-chrome` (menu samping & kepala panel, paling gelap) →
+   `--color-background` (kanvas) → `--color-surface` (kartu, paling terang).
+   Memakai `bg-surface` untuk rangka DAN kartu — seperti sebelumnya — membuat
+   seluruh layar menjadi satu bidang rata tanpa susunan. Di mode terang kedua
+   token itu sama-sama putih, jadi tampilannya tidak berubah.
+
+Bayangan juga ditulis ulang di `.dark`: nilai mode terang beralfa 0,04–0,06 dan
+tidak terlihat sama sekali di atas permukaan gelap.
 
 ### 3.2 Tipografi
 | Token | Nilai |

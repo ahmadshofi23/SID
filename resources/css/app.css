@@ -22,20 +22,36 @@
 
 @theme {
     /* --- Warna merek ----------------------------------------------------- */
-    --color-brand-50:  #ECF5F0;
-    --color-brand-100: #D4E9DD;
-    --color-brand-200: #A9D3BB;
-    --color-brand-300: #7BBB97;
-    --color-brand-400: #4E9F73;
-    --color-brand-500: #2E7D52;
-    --color-brand-600: #1B5E3F;   /* warna utama desa */
-    --color-brand-700: #174F35;
-    --color-brand-800: #123D29;
-    --color-brand-900: #0C2A1D;
+    /*
+     * Biru tua ("Biru Nusantara") — bahasa visual instansi pemerintah
+     * Indonesia yang paling langsung dikenali warga: papan kantor, seragam,
+     * kop surat. Dipilih menggantikan hijau desa karena tugas pertama
+     * halaman depan adalah menyatakan "ini resmi", dan biru tua
+     * mengatakannya lebih cepat daripada hijau mana pun.
+     *
+     * brand-600 adalah warna utama DAN warna teks tautan, jadi ia diukur
+     * lebih dulu terhadap putih: #0E4C85 = 8,8:1, jauh di atas ambang AA
+     * 4,5:1. Ruang itu disengaja — mencerahkan merek nanti tidak akan
+     * langsung menabrak ambang, dan pengguna berusia 45+ (pengguna utama
+     * sistem ini) tetap membaca tautan tanpa memicingkan mata.
+     */
+    --color-brand-50:  #ECF3FA;
+    --color-brand-100: #D3E5F5;
+    --color-brand-200: #A6CAEB;
+    --color-brand-300: #6FA8DC;
+    --color-brand-400: #3C84C4;
+    --color-brand-500: #1A66A8;
+    --color-brand-600: #0E4C85;   /* warna utama desa — 8,8:1 di atas putih */
+    --color-brand-700: #0B3D6B;
+    --color-brand-800: #092F53;
+    --color-brand-900: #061E36;
 
-    --color-gold-400: #D9A520;
-    --color-gold-500: #B8860B;    /* aksen resmi */
-    --color-gold-600: #946C09;
+    /* Emas resmi. Pasangan yang sudah lama dipakai instansi di sebelah biru
+       tua, dan satu-satunya warna hangat pada rupa yang kini seluruhnya
+       dingin — tanpa ini, portal terbaca seperti dasbor, bukan kantor. */
+    --color-gold-400: #F2C53D;
+    --color-gold-500: #D9A520;    /* aksen resmi */
+    --color-gold-600: #B8860B;
 
     /* --- Tipografi -------------------------------------------------------
        Inter dipilih di atas rekomendasi umum (Fira Sans) karena punya angka
@@ -61,6 +77,16 @@
 :root {
     --surface:           255 255 255;
     --surface-raised:    255 255 255;
+    /*
+     * Permukaan RANGKA aplikasi (kepala halaman dan menu samping panel
+     * administrasi), dipisahkan dari --surface yang dipakai kartu.
+     *
+     * Di mode terang keduanya sama: putih di atas kanvas abu muda sudah
+     * menjadi bentuk yang dikenali, dan garis tepi tipis cukup memisahkannya.
+     * Di mode gelap keduanya TIDAK boleh sama — lihat alasannya di blok
+     * .dark di bawah.
+     */
+    --surface-chrome:    255 255 255;
     --surface-sunken:    248 250 249;
     --surface-hover:     244 247 245;
     --background:        247 249 248;
@@ -84,10 +110,10 @@
      */
     --border-control:    148 163 178;
 
-    --accent:             27  94  63;   /* brand-600 */
-    --accent-hover:       23  79  53;
-    --accent-soft:       236 245 240;
-    --accent-text:        18  61  41;
+    --accent:             14  76 133;   /* brand-600 #0E4C85 */
+    --accent-hover:       11  61 107;   /* brand-700 */
+    --accent-soft:       236 243 250;   /* brand-50 */
+    --accent-text:         9  47  83;   /* brand-800 — 10,9:1 di atas accent-soft */
 
     --success:            21 128  61;
     --success-soft:      236 253 243;
@@ -95,52 +121,127 @@
     --warning-soft:      255 247 237;
     --danger:            185  28  28;
     --danger-soft:       254 242 242;
-    --info:               29  78 216;
-    --info-soft:         239 246 255;
+    /*
+     * Sian, BUKAN biru, sejak warna merek menjadi biru tua. Kotak
+     * pemberitahuan biru di sebelah tautan dan tombol biru membuat warga
+     * tidak dapat membedakan "ini identitas desa" dari "ini keterangan
+     * tambahan" — dan arti warna status justru satu-satunya alasan warna
+     * status ada. Sian menjauh cukup jauh tanpa meninggalkan keluarga
+     * "informasi" yang sudah dikenali orang.
+     */
+    --info:               14 116 144;
+    --info-soft:         236 254 255;
 
-    --gold:              184 134  11;   /* gold-500 sebagai triplet */
+    --gold:              217 165  32;   /* gold-500 sebagai triplet */
 
-    --ring:               27  94  63;
+    --ring:               14  76 133;
+
+    /*
+     * Warna bidang BERIKUTNYA untuk pemisah ombak.
+     *
+     * Sengaja disubstitusi di sini, di :root, lalu diwariskan apa adanya.
+     * Ombak digambar DI DALAM bidang .portal-dark, yang menulis ulang
+     * --surface dan --background menjadi hijau tua; var(--color-surface) di
+     * dalamnya karena itu menghasilkan warna bidang gelap itu sendiri, dan
+     * ombaknya hilang. Dua token ini tidak pernah ditulis ulang .portal-dark,
+     * jadi nilainya tetap warna halaman di luar bidang gelap — yang memang
+     * harus ditiru ombak. Mode gelap ikut benar dengan sendirinya: .dark ada
+     * di elemen yang sama (html), sehingga substitusinya memakai nilai .dark.
+     */
+    --wave-surface:    rgb(var(--surface));
+    --wave-background: rgb(var(--background));
+
     color-scheme: light;
 }
 
 /* --- Token semantik: mode gelap -----------------------------------------
-   Bukan pembalikan warna terang. Permukaan dibuat abu kebiruan hangat dan
-   warna merek dinaikkan kecerahannya, karena hijau tua #1B5E3F tidak cukup
-   kontras di atas latar gelap (WCAG: color-dark-mode).                     */
+   Bukan pembalikan warna terang. Dua hal yang menentukan nilai di bawah:
+
+   1. PERMUKAAN BERNADA BIRU TUA, BUKAN ABU NETRAL. Kop dan bidang sambutan
+      portal selalu biru tua (#061E36), juga di mode terang. Ketika sisa
+      halaman berwarna abu arang netral, batas antara keduanya terbaca
+      sebagai dua situs yang ditempel — identitas desa hilang begitu warga
+      menggulir melewati bidang pertama. Semua permukaan di sini karena itu
+      ditarik ke rona biru merek yang sama, hanya jauh lebih gelap.
+
+   2. ELEVASI DIBAWA GARIS TEPI DAN BAYANGAN SENDIRI. Bayangan mode terang
+      berwarna biru-hitam beralfa 0,04–0,06; di atas permukaan gelap ia tidak
+      terlihat sama sekali, sehingga kartu kehilangan seluruh elevasinya dan
+      halaman terbaca rata. Mode gelap memakai bayangan hitam yang jauh lebih
+      pekat, dan jarak terang antar permukaan dilebarkan agar kartu tetap
+      terbaca sebagai kartu tanpa bergantung pada bayangan saja.
+
+   Warna merek tetap dinaikkan kecerahannya, karena biru tua #0E4C85 hanya
+   mencapai 1,8:1 di atas permukaan gelap (WCAG: color-dark-mode).          */
 .dark {
-    --surface:            25  31  38;
-    --surface-raised:     31  39  47;
-    --surface-sunken:     17  22  28;
-    --surface-hover:      38  47  56;
-    --background:         15  19  24;
+    /* Semua bernada biru merek. Jarak terang antara --background dan
+       --surface dilebarkan (sebelumnya nyaris sama) agar kartu terbaca
+       sebagai kartu, bukan sebagai bidang yang menyatu dengan halaman. */
+    --surface:            19  32  48;   /* #132030 — kartu & panel */
+    --surface-raised:     26  42  62;   /* #1A2A3E */
+    --surface-sunken:     13  22  34;   /* #0D1622 — kepala tabel, blok sisip */
+    --surface-hover:      31  51  75;   /* #1F334B */
+    --background:         11  19  30;   /* #0B131E — kanvas halaman */
 
-    --text-primary:      241 245 249;
-    --text-secondary:    168 180 194;
-    --text-tertiary:     132 145 160;
-    --text-inverse:       15  19  24;
+    /*
+     * Rangka aplikasi SATU TINGKAT LEBIH GELAP daripada kanvas, bukan sama
+     * dengan kartu.
+     *
+     * Sebelumnya menu samping, kepala halaman, dan kartu memakai satu warna
+     * yang sama persis. Di mode terang itu tidak terasa karena putih di atas
+     * abu muda masih terbaca sebagai dua bidang. Di mode gelap hasilnya satu
+     * bidang biru-hitam rata selebar layar: mata kehilangan urutan "rangka →
+     * kanvas → kartu", dan dasbor terbaca sebagai daftar kotak yang
+     * mengambang tanpa susunan.
+     *
+     * Urutannya kini: rangka (paling gelap) → kanvas → kartu (paling terang).
+     * Rangka mundur, isi yang dikerjakan petugas maju.
+     */
+    --surface-chrome:      8  14  23;   /* #080E17 */
 
-    --border-default:     45  55  66;
-    --border-strong:      62  74  87;
-    --border-control:     94 106 121;   /* ≈ 2.9:1 terhadap permukaan gelap */
+    --text-primary:      237 244 252;
+    --text-secondary:    176 192 210;   /* 9,6:1 di atas permukaan */
+    --text-tertiary:     139 157 177;   /* 6,2:1 — di atas ambang AA */
+    --text-inverse:        8  15  24;
 
-    --accent:            110 190 148;   /* dinaikkan agar kontras ≥ 4.5:1 */
-    --accent-hover:      139 206 170;
-    --accent-soft:        22  48  36;
-    --accent-text:       167 211 188;
+    --border-default:     37  55  77;   /* garis dekoratif; terlihat, tidak ramai */
+    --border-strong:      57  83 113;
+    --border-control:     99 124 153;   /* ≈ 4,0:1 — kini lolos WCAG 1.4.11 */
 
+    --accent:            125 182 232;   /* dinaikkan agar kontras ≥ 4.5:1 */
+    --accent-hover:      166 202 235;
+    --accent-soft:        13  47  80;
+    --accent-text:       166 202 235;
+
+    /*
+     * Warna status ikut ditarik ke permukaan birunya: latar lembut yang
+     * sebelumnya berona murni (cokelat untuk peringatan, merah bata untuk
+     * bahaya) tampak seperti noda di atas bidang biru. Ronanya tetap dapat
+     * dibedakan — hanya dasarnya yang kini satu keluarga dengan halaman.
+     */
     --success:           110 200 150;
-    --success-soft:       20  48  34;
+    --success-soft:       17  51  41;
     --warning:           229 170  85;
-    --warning-soft:       59  41  17;
+    --warning-soft:       58  44  26;
     --danger:            248 150 150;
-    --danger-soft:        62  26  26;
-    --info:              147 178 255;
-    --info-soft:          25  38  70;
+    --danger-soft:        62  31  38;
+    --info:              103 232 249;   /* sian; lihat alasan di mode terang */
+    --info-soft:          10  52  67;
 
-    --gold:              217 165  32;   /* gold-400: dinaikkan untuk latar gelap */
+    --gold:              242 197  61;   /* gold-400: dinaikkan untuk latar gelap */
 
-    --ring:              110 190 148;
+    --ring:              125 182 232;
+
+    /*
+     * Bayangan khusus mode gelap. Nilai di :root beralfa 0,04–0,06 — tidak
+     * terlihat di atas permukaan gelap. Di sini hitam pekat, dan sebarannya
+     * dibuat lebih lebar karena di latar gelap bayangan rapat hanya tampak
+     * sebagai garis kotor di bawah kartu.
+     */
+    --shadow-card:    0 1px 2px rgb(0 0 0 / 0.40), 0 2px 6px -1px rgb(0 0 0 / 0.32);
+    --shadow-raised:  0 4px 12px -2px rgb(0 0 0 / 0.55), 0 2px 6px -3px rgb(0 0 0 / 0.45);
+    --shadow-overlay: 0 24px 44px -12px rgb(0 0 0 / 0.72), 0 10px 18px -10px rgb(0 0 0 / 0.55);
+
     color-scheme: dark;
 }
 
@@ -149,6 +250,7 @@
     --color-surface-raised: rgb(var(--surface-raised));
     --color-surface-sunken: rgb(var(--surface-sunken));
     --color-surface-hover:  rgb(var(--surface-hover));
+    --color-surface-chrome: rgb(var(--surface-chrome));
     --color-background:     rgb(var(--background));
 
     --color-content:           rgb(var(--text-primary));
@@ -531,7 +633,9 @@
 
     .badge-gold {
         background-color: rgb(var(--gold) / 0.12);
-        color: color-mix(in srgb, rgb(var(--gold)) 75%, var(--color-content));
+        /* 55%, bukan 75%: emas yang dinaikkan kecerahannya membuat campuran
+           75% turun ke 3,3:1 di atas latar lencananya sendiri. 55% = 5,0:1. */
+        color: color-mix(in srgb, rgb(var(--gold)) 55%, var(--color-content));
         border: 1px solid rgb(var(--gold) / 0.3);
     }
 
@@ -760,5 +864,337 @@
             radial-gradient(18rem 10rem at 20% -30%, rgb(var(--accent) / 0.2), transparent 65%),
             radial-gradient(14rem 9rem at 95% 120%, rgb(var(--gold) / 0.14), transparent 60%),
             repeating-linear-gradient(135deg, rgb(var(--accent) / 0.09) 0 1px, transparent 1px 9px);
+    }
+}
+
+/* ============================================================================
+   Lapisan rupa portal — bidang gelap, ombak pemisah, dan ubin ikon
+
+   LATAR PERUBAHAN: rupa portal sebelumnya seluruhnya terang dan rata kiri.
+   Rapi, tetapi tidak terbaca sebagai "situs resmi desa" pada pandangan
+   pertama — dan itulah tugas pertama halaman depan, karena warga menerima
+   tautannya lewat WhatsApp bercampur tautan tiruan. Rujukan rupa yang
+   diminta (situs-situs desa Banyumas) menyelesaikannya dengan tiga alat:
+   kop gelap berlambang, bidang sambutan gelap, dan pemisah berbentuk ombak.
+
+   Yang DITIRU: susunannya. Yang TIDAK ditiru: ketergantungan pada foto, peta
+   bergambar, dan pustaka JavaScript — portal ini tetap digambar CSS sebaris
+   dan tetap berfungsi tanpa JavaScript (docs/07 §7, NFR-PERF-04).
+   ========================================================================== */
+
+/* ---------------------------------------------------------------------------
+   .portal-dark — membalik token semantik untuk satu bidang, bukan seluruh
+   halaman.
+
+   MENGAPA MENULIS ULANG TOKEN, BUKAN MEWARNAI TIAP ELEMEN: bidang gelap
+   memuat kartu, lencana, tautan, dan tombol yang sudah punya kelasnya
+   sendiri (.card, .badge, .chip, bg-accent). Bila warnanya ditulis ulang satu
+   per satu di Blade, setiap komponen baru yang masuk ke bidang gelap akan
+   lupa diwarnai dan muncul sebagai kotak putih. Dengan menulis ulang
+   tokennya, komponen yang sudah ada ikut benar tanpa satu kelas tambahan.
+
+   DUA SET HARUS DITULIS. `@theme inline` di atas menghitung --color-* di
+   :root dari tripletnya; nilai hasil hitung itulah yang diwariskan ke
+   turunan, jadi menimpa triplet saja TIDAK mengubah utilitas Tailwind.
+   Triplet dipakai komponen yang menghitung alfa sendiri (rgb(var(--accent) /
+   0.1) pada .eyebrow dan .icon-chip), --color-* dipakai utilitas. Keduanya
+   menyebut warna yang sama.
+
+   Bidang ini selalu gelap, baik di mode terang maupun gelap — ia bukan
+   pembalikan tema, melainkan kop resmi yang warnanya tetap.
+   -------------------------------------------------------------------------- */
+.portal-dark {
+    --surface:             9  47  83;
+    --surface-raised:     11  61 107;
+    --surface-sunken:      6  30  54;
+    --surface-hover:      14  76 133;
+    --background:          6  30  54;
+
+    /*
+     * Teks sekunder dan tersier sengaja JAUH lebih terang daripada di tema
+     * biasa. Bidang gelap portal bukan warna rata: ada sorot hijau di satu
+     * sudutnya, dan di titik paling terang sorot itulah kontras harus tetap
+     * lolos 4,5:1 — bukan di rata-rata bidangnya. Nilai di bawah diukur pada
+     * titik tersebut (tersier 4,5:1 di kop, 4,8:1 di bidang sambutan).
+     */
+    --text-primary:      240 247 253;
+    --text-secondary:    211 229 245;
+    --text-tertiary:     188 216 240;
+    --text-inverse:        6  30  54;
+
+    --border-default:     26  79 123;
+    --border-strong:      60 132 196;
+    --border-control:     90 156 212;
+
+    --accent:            166 202 235;   /* brand-200 — 9,8:1 di atas bidang gelap */
+    --accent-hover:      211 229 245;
+    --accent-soft:        11  61 107;
+    --accent-text:       211 229 245;
+
+    --success:           140 226 180;
+    --success-soft:       14  82  54;
+    --warning:           244 200 120;
+    --warning-soft:       66  52  22;
+    --danger:            250 176 176;
+    --danger-soft:        78  36  36;
+    --info:              150 232 245;   /* sian; lihat alasan di mode terang */
+    --info-soft:          10  58  76;
+
+    --gold:              247 206  86;
+    --ring:              166 202 235;
+
+    /* Pemetaan yang sama dengan blok `@theme inline`, diulang di sini karena
+       alasan di atas. Urutannya sengaja dibuat sama supaya mudah dibandingkan. */
+    --color-surface:        rgb(var(--surface));
+    --color-surface-raised: rgb(var(--surface-raised));
+    --color-surface-sunken: rgb(var(--surface-sunken));
+    --color-surface-hover:  rgb(var(--surface-hover));
+    --color-background:     rgb(var(--background));
+
+    --color-content:           rgb(var(--text-primary));
+    --color-content-secondary: rgb(var(--text-secondary));
+    --color-content-tertiary:  rgb(var(--text-tertiary));
+    --color-content-inverse:   rgb(var(--text-inverse));
+
+    --color-line:         rgb(var(--border-default));
+    --color-line-strong:  rgb(var(--border-strong));
+    --color-line-control: rgb(var(--border-control));
+
+    --color-accent:       rgb(var(--accent));
+    --color-accent-hover: rgb(var(--accent-hover));
+    --color-accent-soft:  rgb(var(--accent-soft));
+    --color-accent-text:  rgb(var(--accent-text));
+
+    --color-success:      rgb(var(--success));
+    --color-success-soft: rgb(var(--success-soft));
+    --color-warning:      rgb(var(--warning));
+    --color-warning-soft: rgb(var(--warning-soft));
+    --color-danger:       rgb(var(--danger));
+    --color-danger-soft:  rgb(var(--danger-soft));
+    --color-info:         rgb(var(--info));
+    --color-info-soft:    rgb(var(--info-soft));
+
+    /*
+     * Warna teks dasar harus DITULIS, bukan hanya tokennya. `body` menghitung
+     * color: var(--color-content) sekali di :root; turunan mewarisi hasilnya,
+     * bukan rumusnya. Tanpa baris ini, judul di bidang gelap tetap berwarna
+     * teks mode terang — hijau tua di atas hijau tua, nyaris tak terbaca.
+     */
+    color: var(--color-content);
+    color-scheme: dark;
+}
+
+@layer utilities {
+
+    /* ------------------------------------------------------------ Kop resmi
+       Baris paling atas halaman: lambang, nama desa, dan keadaan layanan.
+       Gelap dan selalu sama di seluruh halaman — inilah pernyataan "resmi"
+       yang harus terbaca sebelum apa pun yang lain.                          */
+    .portal-masthead {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background-color: #061E36;
+        background-image:
+            radial-gradient(38rem 16rem at 8% 120%, rgb(26 102 168 / 0.32), transparent 68%),
+            radial-gradient(26rem 14rem at 96% -30%, rgb(242 197 61 / 0.22), transparent 62%),
+            linear-gradient(104deg, #061E36, #0B3D6B 58%, #092F53);
+    }
+
+    /* ----------------------------------------------------- Bidang sambutan
+       Bidang gelap besar di beranda dan di kop halaman dalam. Gradiennya
+       tiga lapis supaya tidak tampak sebagai blok warna datar pada layar
+       lebar, tetapi semuanya digambar peramban — nol permintaan jaringan.    */
+    .portal-stage {
+        position: relative;
+        isolation: isolate;
+        overflow: hidden;
+        background-color: #061E36;
+        background-image:
+            radial-gradient(52rem 32rem at 12% -18%, rgb(26 102 168 / 0.32), transparent 64%),
+            radial-gradient(38rem 26rem at 92% 4%, rgb(242 197 61 / 0.17), transparent 60%),
+            linear-gradient(168deg, #0B3D6B, #061E36 74%);
+    }
+
+    /*
+     * Motif garis lengkung — saudara .portal-weave untuk bidang gelap.
+     * Di latar gelap, garis diagonal lurus terbaca sebagai cacat layar;
+     * lengkung sekonsentris jauh lebih tenang. Digambar dari gradien radial
+     * berulang, jadi tetap tanpa berkas gambar.
+     */
+    .portal-ripple::before {
+        content: '';
+        position: absolute;
+        inset: -40% -10% auto -10%;
+        height: 160%;
+        z-index: -1;
+        pointer-events: none;
+        background-image: repeating-radial-gradient(
+            ellipse 60% 50% at 78% 38%,
+            rgb(255 255 255 / 0.055) 0 1px,
+            transparent 1px 1.6rem
+        );
+        -webkit-mask-image: linear-gradient(to bottom, transparent, #000 35%, transparent 92%);
+        mask-image: linear-gradient(to bottom, transparent, #000 35%, transparent 92%);
+    }
+
+    /* ----------------------------------------------------- Pemisah ombak
+       Lengkung yang menutup bidang gelap. `color` diisi pemanggilnya dengan
+       warna bidang BERIKUTNYA, sehingga satu bentuk dipakai di mana pun
+       tanpa menebak latar belakang.                                          */
+    .portal-wave {
+        display: block;
+        width: 100%;
+        height: 2.75rem;
+        color: var(--wave-background);
+        /* Dinaikkan 1px agar tidak menyisakan garis rambut antara ombak dan
+           bidang gelap di atasnya pada layar ber-DPI pecahan. */
+        margin-top: -1px;
+    }
+
+    @media (min-width: 640px) {
+        .portal-wave { height: 4.5rem; }
+    }
+
+    /* Dipilih pemanggil menurut bidang yang ada DI BAWAH ombak. */
+    .portal-wave-background { color: var(--wave-background); }
+    .portal-wave-surface    { color: var(--wave-surface); }
+
+    /* ------------------------------------------------------ Lambang bercincin
+       Lambang desa di tengah bidang sambutan, bercincin dua lapis seperti
+       cap dinas. Ukurannya mengecil di ponsel agar judul tetap di atas garis
+       lipat.                                                                 */
+    .seal {
+        position: relative;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 4.5rem;
+        height: 4.5rem;
+        border-radius: 1.25rem;
+        color: #fff;
+        background-image: linear-gradient(150deg, #1A66A8, #0B3D6B);
+        box-shadow:
+            0 0 0 1px rgb(242 197 61 / 0.55),
+            0 0 0 8px rgb(255 255 255 / 0.06),
+            0 10px 30px -12px rgb(0 0 0 / 0.75);
+    }
+
+    @media (min-width: 640px) {
+        .seal { width: 5.25rem; height: 5.25rem; border-radius: 1.5rem; }
+    }
+
+    /* --------------------------------------------------------- Ubin ikon
+       Kotak ikon besar pada kartu akses cepat.
+
+       PENYIMPANGAN YANG DISENGAJA dari §3 ("tanpa gradien mencolok"): aturan
+       itu ditulis untuk PANEL ADMINISTRASI, tempat warna harus berarti
+       status. Di halaman depan portal, enam pintu layanan yang semuanya
+       berikon hijau menjadi deretan yang tidak dapat dibedakan sekilas, dan
+       warga mencari pintunya dengan mengenali bentuk-warna, bukan membaca
+       enam label. Warnanya tetap DEKORATIF: tidak satu pun makna yang hanya
+       disampaikan lewat warna (WCAG 1.4.1) — labelnya selalu ada di bawahnya.
+       -------------------------------------------------------------------- */
+    .icon-tile {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 3.25rem;
+        height: 3.25rem;
+        flex-shrink: 0;
+        border-radius: 1rem;
+        /*
+         * TINTA IKON DIPILIH PER RONA, tidak selalu putih. Ubin emas yang
+         * cerah hanya memberi kontras ±2:1 pada glif putih — ikonnya masih
+         * "terlihat", tetapi bentuknya tidak lagi terbaca, dan bentuk itulah
+         * yang dipakai warga untuk mengenali pintu tanpa membaca label.
+         * Ubin terang karena itu memakai tinta gelap.
+         */
+        color: var(--tile-ink, #fff);
+        background-image: linear-gradient(145deg, var(--tile-from), var(--tile-to));
+        box-shadow: 0 8px 18px -10px var(--tile-to);
+        transition: transform 0.18s var(--ease-out-smooth);
+    }
+
+    .group:hover .icon-tile { transform: translateY(-2px) scale(1.04); }
+
+    .icon-tile-brand  { --tile-from: #1A66A8; --tile-to: #0B3D6B; }
+    .icon-tile-gold   { --tile-from: #F5CE4E; --tile-to: #D29A10; --tile-ink: #3D2A00; }
+    .icon-tile-teal   { --tile-from: #12A79C; --tile-to: #0A6F68; }
+    .icon-tile-sky    { --tile-from: #4288FA; --tile-to: #1A54CE; }
+    .icon-tile-plum   { --tile-from: #9B7BF7; --tile-to: #6A2CDE; }
+    .icon-tile-clay   { --tile-from: #F57334; --tile-to: #B44109; }
+    .icon-tile-slate  { --tile-from: #6E7F99; --tile-to: #3A4759; }
+
+    /* --------------------------------------------------- Kepala bagian tengah
+       Rujukan rupa menaruh label pil di atas judul bagian dan memusatkan
+       keduanya. Dipakai hanya di beranda: halaman isi tetap rata kiri, karena
+       teks panjang yang dipusatkan lebih sulit dibaca.                       */
+    .section-head {
+        max-width: 44rem;
+        margin-inline: auto;
+        text-align: center;
+    }
+
+    .section-head .heading-rule::after,
+    .heading-rule-center::after {
+        margin-inline: auto;
+    }
+
+    /* ------------------------------------------------------- Kartu pintu
+       Kartu akses cepat: ikon besar di atas, label di bawah, seluruh
+       permukaannya satu tautan. Tinggi disamakan lewat flex agar satu baris
+       enam kartu tidak bergerigi meski panjang labelnya berbeda.             */
+    .door-card {
+        display: flex;
+        height: 100%;
+        flex-direction: column;
+        align-items: center;
+        justify-content: flex-start;
+        gap: 0.875rem;
+        padding: 1.25rem 0.75rem;
+        text-align: center;
+        background-color: var(--color-surface);
+        border: 1px solid var(--color-line);
+        border-radius: 1rem;
+        box-shadow: var(--shadow-card);
+        transition:
+            transform 0.18s var(--ease-out-smooth),
+            box-shadow 0.18s var(--ease-out-smooth),
+            border-color 0.18s var(--ease-out-smooth);
+    }
+
+    .door-card:hover {
+        transform: translateY(-3px);
+        box-shadow: var(--shadow-raised);
+        border-color: var(--color-line-strong);
+    }
+
+    /* ------------------------------------------------------- Lencana keadaan
+       Titik berdenyut pada penanda "loket buka". Denyutnya satu-satunya
+       animasi berulang di portal; prefers-reduced-motion di lapisan dasar
+       sudah mematikannya.                                                    */
+    .pulse-dot {
+        position: relative;
+        display: inline-block;
+        width: 0.5rem;
+        height: 0.5rem;
+        border-radius: 9999px;
+        background-color: currentColor;
+    }
+
+    .pulse-dot::after {
+        content: '';
+        position: absolute;
+        inset: 0;
+        border-radius: 9999px;
+        background-color: currentColor;
+        animation: pulse-ring 2s var(--ease-out-smooth) infinite;
+    }
+
+    @keyframes pulse-ring {
+        0%   { opacity: 0.7; transform: scale(1); }
+        70%  { opacity: 0;   transform: scale(2.6); }
+        100% { opacity: 0;   transform: scale(2.6); }
     }
 }

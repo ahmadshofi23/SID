@@ -13,10 +13,18 @@
   tidak berjalan hanyalah kemampuan memasang ke layar utama.
 --}}
 <link rel="manifest" href="{{ route('pwa.manifest') }}">
-<meta name="theme-color" content="#1B5E3F">
+{{-- Sama dengan `theme_color` pada manifes (PwaController) — lihat catatan
+     di sana. Mewarnai bilah alamat Chrome Android dan bilah status aplikasi
+     terpasang. --}}
+<meta name="theme-color" content="#0E4C85">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="{{ \Illuminate\Support\Str::limit($village->name ?: 'Desa', 12, '') }}">
 <link rel="apple-touch-icon" href="/ikon/apple-touch-icon.png">
+{{-- DUA ukuran. Yang 32 px dipakai tab peramban: diberi hanya berkas 192 px,
+     peramban mengecilkannya sendiri dan empat saka guru pada lambang menyatu
+     menjadi gumpalan. Yang 32 px digambar ulang dengan bingkai lebih tipis
+     (scripts/bangkitkan-ikon.sh), bukan sekadar diperkecil. --}}
+<link rel="icon" href="/ikon/icon-32.png" sizes="32x32" type="image/png">
 <link rel="icon" href="/ikon/icon-192.png" sizes="192x192" type="image/png">
 
 <script nonce="{{ Illuminate\Support\Facades\Vite::cspNonce() }}">

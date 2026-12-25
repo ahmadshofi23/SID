@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link, useForm } from '@inertiajs/vue3'
-import { Landmark, CircleAlert, Clock, Search } from '@lucide/vue'
+import { CircleAlert, Clock, Search } from '@lucide/vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import TextField from '@/Components/TextField.vue'
 import AppButton from '@/Components/AppButton.vue'
 import AppAlert from '@/Components/AppAlert.vue'
@@ -42,7 +43,7 @@ const form = useForm({
         <main class="mx-auto max-w-lg">
             <header class="mb-6 text-center">
                 <span class="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-accent">
-                    <Landmark class="size-6 text-content-inverse" aria-hidden="true" />
+                    <LambangDesa class="size-6 text-content-inverse" />
                 </span>
                 <h1 class="text-xl font-semibold">Lacak Status Pengajuan Surat</h1>
                 <p class="mt-1 text-sm text-content-secondary">

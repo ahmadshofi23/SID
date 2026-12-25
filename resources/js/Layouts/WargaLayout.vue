@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { computed } from 'vue'
 import { Link, router } from '@inertiajs/vue3'
-import { Landmark, House, FilePlus2, FileClock, Megaphone, Users, LogOut, Sun, Moon } from '@lucide/vue'
+import { House, FilePlus2, FileClock, Megaphone, Users, LogOut, Sun, Moon, Globe, CircleUser } from '@lucide/vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import { usePageData } from '@/composables/usePage'
 import { useTheme } from '@/composables/useTheme'
 import FlashMessages from '@/Components/FlashMessages.vue'
@@ -57,11 +58,11 @@ function keluar(): void {
             Lewati ke isi halaman
         </a>
 
-        <header class="border-b border-line bg-surface">
-            <div class="mx-auto flex max-w-3xl items-center gap-3 px-4 py-3">
-                <Link href="/warga" class="flex min-w-0 items-center gap-2.5">
+        <header class="border-b border-line bg-surface-chrome">
+            <div class="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
+                <Link href="/warga" class="flex min-w-0 shrink items-center gap-2.5 overflow-hidden">
                     <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-accent">
-                        <Landmark class="size-5 text-content-inverse" aria-hidden="true" />
+                        <LambangDesa class="size-5 text-content-inverse" />
                     </span>
                     <span class="min-w-0">
                         <span class="block truncate text-sm font-semibold leading-tight">
@@ -73,7 +74,7 @@ function keluar(): void {
                     </span>
                 </Link>
 
-                <nav class="ml-auto hidden sm:block" aria-label="Menu warga">
+                <nav class="ml-auto hidden shrink-0 lg:block" aria-label="Menu warga">
                     <ul class="flex items-center gap-1">
                         <li v-for="item in menu" :key="item.href">
                             <Link
@@ -92,7 +93,20 @@ function keluar(): void {
                     </ul>
                 </nav>
 
-                <div class="ml-auto flex items-center gap-1 sm:ml-0">
+                <div class="ml-auto flex shrink-0 items-center gap-1 lg:ml-0">
+                    <!--
+                      Pintu kembali ke portal publik. <a> biasa, BUKAN <Link>:
+                      portal dirender Blade, dan kunjungan Inertia ke sana
+                      hanya akan menerima HTML tanpa header X-Inertia.
+                    -->
+                    <a href="/"
+                       class="touch-target hidden items-center gap-1.5 rounded-lg px-2.5 text-sm
+                              font-medium text-content-secondary hover:bg-surface-hover
+                              hover:text-content lg:flex">
+                        <Globe class="size-4" aria-hidden="true" />
+                        Portal Desa
+                    </a>
+
                     <NotificationBell />
 
                     <button
@@ -104,6 +118,19 @@ function keluar(): void {
                     >
                         <component :is="theme === 'dark' ? Sun : Moon" class="size-5" aria-hidden="true" />
                     </button>
+                    <!-- Akun sendiri: kata sandi, kontak, dan perangkat yang
+                         masuk. Warga mengurus suratnya dari ponsel pinjaman
+                         lebih sering daripada perangkat desa, jadi pintu ini
+                         justru lebih penting di sini. -->
+                    <Link
+                        href="/akun"
+                        class="touch-target flex items-center justify-center rounded-lg px-2
+                               text-content-secondary hover:bg-surface-hover"
+                        aria-label="Akun saya"
+                    >
+                        <CircleUser class="size-5" aria-hidden="true" />
+                    </Link>
+
                     <button
                         type="button"
                         class="touch-target flex items-center justify-center rounded-lg px-2
@@ -117,17 +144,31 @@ function keluar(): void {
             </div>
         </header>
 
-        <main id="isi" class="mx-auto w-full max-w-3xl flex-1 px-4 py-6 pb-24 sm:pb-6">
+        <main id="isi" class="mx-auto w-full max-w-3xl flex-1 px-4 py-6">
             <p v-if="user" class="sr-only">Masuk sebagai {{ user.name }}</p>
             <slot />
         </main>
+
+        <!--
+          Di ponsel bilah bawah sudah penuh lima menu, jadi jalan kembali ke
+          portal publik ditaruh di kaki halaman. Jaraknya 24 agar tidak
+          tertutup bilah bawah yang melayang.
+        -->
+        <footer class="mx-auto w-full max-w-3xl px-4 pb-24 pt-2 lg:pb-6">
+            <a href="/"
+               class="inline-flex items-center gap-1.5 text-sm text-content-secondary
+                      hover:text-content hover:underline lg:hidden">
+                <Globe class="size-4" aria-hidden="true" />
+                Portal Desa {{ village.name }}
+            </a>
+        </footer>
 
         <!--
           Bilah bawah khusus ponsel. Posisinya di bawah bukan gaya melainkan
           jangkauan: pada ponsel 6 inci, bilah navigasi di atas menuntut
           pengguna memindahkan genggaman setiap kali berpindah layar.
         -->
-        <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface sm:hidden"
+        <nav class="fixed inset-x-0 bottom-0 z-30 border-t border-line bg-surface-chrome lg:hidden"
              aria-label="Menu warga">
             <ul class="mx-auto flex max-w-3xl">
                 <li v-for="item in menu" :key="item.href" class="flex-1">

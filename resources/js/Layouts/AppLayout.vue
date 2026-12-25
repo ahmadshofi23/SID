@@ -4,12 +4,13 @@ import { Link, router } from '@inertiajs/vue3'
 import {
     LayoutDashboard, Users, House, Map, ScrollText, ArrowRightLeft,
     ChartColumn, ShieldAlert, Upload, Mail, FileCheck, Archive, Settings2,
-    Menu, X, Sun, Moon, LogOut, ShieldCheck, Landmark, Search, Newspaper, Globe, UserCheck,
-    Megaphone, FileText,
+    Menu, X, Sun, Moon, LogOut, ShieldCheck, Search, Newspaper, Globe, UserCheck,
+    Megaphone, FileText, Landmark, BookUser, UsersRound, Hash, CircleUser, FilePen,
 } from '@lucide/vue'
 import { usePageData } from '@/composables/usePage'
 import { useTheme } from '@/composables/useTheme'
 import FlashMessages from '@/Components/FlashMessages.vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import NotificationBell from '@/Components/NotificationBell.vue'
 
 defineProps<{ title?: string }>()
@@ -209,7 +210,7 @@ function logout(): void {
         </a>
 
         <!-- ================= Bilah atas ================= -->
-        <header class="sticky top-0 z-30 border-b border-line bg-surface/85 backdrop-blur-md">
+        <header class="sticky top-0 z-30 border-b border-line bg-surface-chrome/85 backdrop-blur-md">
             <div class="flex h-14 items-center gap-3 px-4">
                 <button
                     type="button"
@@ -226,7 +227,7 @@ function logout(): void {
 
                 <Link href="/dashboard" class="flex min-w-0 items-center gap-2.5">
                     <span class="flex size-8 shrink-0 items-center justify-center rounded-lg bg-accent">
-                        <Landmark class="size-4 text-content-inverse" aria-hidden="true" />
+                        <LambangDesa class="size-4 text-content-inverse" />
                     </span>
                     <span class="min-w-0">
                         <span class="block truncate text-sm font-semibold leading-tight">
@@ -277,7 +278,7 @@ function logout(): void {
             <nav
                 id="menu-utama"
                 class="fixed inset-x-0 top-14 z-20 max-h-[calc(100dvh-3.5rem)] overflow-y-auto
-                       border-b border-line bg-surface px-3 py-4
+                       border-b border-line bg-surface-chrome px-3 py-4
                        lg:sticky lg:top-14 lg:block lg:h-[calc(100dvh-3.5rem)] lg:w-64
                        lg:shrink-0 lg:border-b-0 lg:border-r"
                 :class="mobileNavOpen ? 'block' : 'hidden'"

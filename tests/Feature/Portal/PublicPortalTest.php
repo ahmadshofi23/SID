@@ -271,8 +271,14 @@ final class PublicPortalTest extends TestCase
 
         $body = (string) $this->get('/statistik')->assertOk()->getContent();
 
+        /*
+         * Antara `</dt>` dan `<dd>` kini ada ikon dan penutup pembungkusnya
+         * (resources/views/portal/statistik.blade.php). Yang diuji di sini
+         * adalah ANGKANYA, bukan susunan markup-nya, jadi apa pun di antara
+         * keduanya dilewati — selama tidak ada `<dd>` lain yang menyelip.
+         */
         $this->assertMatchesRegularExpression(
-            '/Keluarga<\/dt>\s*<dd[^>]*>1<\/dd>/',
+            '/Keluarga<\/dt>(?:(?!<dd).)*?<dd[^>]*>1<\/dd>/s',
             $body,
             'Jumlah keluarga di portal tidak terbaca sebagai 1 — lingkup akses '
             .'anonim ikut menyaring angka agregat.'

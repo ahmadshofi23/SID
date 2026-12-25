@@ -45,8 +45,15 @@ final class PwaController extends Controller
             'scope' => '/',
             'display' => 'standalone',
             'orientation' => 'portrait-primary',
-            'theme_color' => '#1B5E3F',
-            'background_color' => '#F7F8F7',
+            /*
+             * Harus sama persis dengan <meta name="theme-color"> di
+             * resources/views/partials/pwa.blade.php dan dengan warna latar
+             * berkas di public/ikon/. Keempatnya adalah rupa aplikasi SETELAH
+             * dipasang ke layar utama, dan di sanalah ketidakcocokan paling
+             * terlihat: bilah status satu warna, ikon warna lain.
+             */
+            'theme_color' => '#0E4C85',
+            'background_color' => '#F7F9FB',
             'categories' => ['government'],
             'icons' => [
                 ['src' => '/ikon/icon-192.png', 'sizes' => '192x192', 'type' => 'image/png', 'purpose' => 'any'],

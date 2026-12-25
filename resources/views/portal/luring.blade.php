@@ -29,22 +29,30 @@
          * terbaca. Ketahuan hanya karena dibuka langsung di peramban — tidak
          * ada uji yang menangkap urutan aturan CSS.
          */
+        /*
+         * Nilainya DISALIN dari resources/css/app.css, bukan dibaca darinya:
+         * halaman ini harus berdiri sendiri tanpa satu pun permintaan
+         * jaringan. Konsekuensinya ia tidak ikut berubah ketika warna merek
+         * disetel — jadi bila --color-brand-600 di sana berubah, --aksen di
+         * bawah ikut diubah tangan. Nilai saat ini: biru merek #0E4C85.
+         */
         :root {
             color-scheme: light dark;
-            --latar: #F7F8F7;
-            --teks: #16221C;
+            --latar: #F7F9FB;
+            --teks: #16202B;
             --kartu: #FFFFFF;
-            --garis: #DDE3DF;
-            --aksen: #1B5E3F;
+            --garis: #DDE4EC;
+            --aksen: #0E4C85;
         }
 
         @media (prefers-color-scheme: dark) {
             :root {
-                --latar: #0C140F;
-                --teks: #E8EDEA;
-                --kartu: #121C16;
-                --garis: #24332B;
-                --aksen: #2E7D52;
+                --latar: #0A1018;
+                --teks: #E8EDF3;
+                --kartu: #121A24;
+                --garis: #243242;
+                --aksen: #7DB6E8;
+                --teks-tombol: #061E36;
             }
         }
 
@@ -69,7 +77,9 @@
             display: inline-flex; align-items: center; justify-content: center;
             min-height: 2.75rem; padding: 0 1.25rem;
             border: 0; border-radius: .5rem; cursor: pointer;
-            background: var(--aksen); color: #FFFFFF;
+            /* Di mode gelap aksennya biru muda, jadi tulisan tombol ikut
+               menjadi gelap — putih di atas biru muda hanya 2:1. */
+            background: var(--aksen); color: var(--teks-tombol, #FFFFFF);
             font: inherit; font-weight: 500; text-decoration: none;
         }
     </style>

@@ -109,6 +109,13 @@
         {!! json_encode($jsonLd, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) !!}
     </script>
 </head>
+
+@php
+    /* Keadaan loket untuk penanda di kop — satu sumber dengan halaman kontak. */
+    $loket = \App\Support\JamLayanan::keadaan();
+    $ringkasLoket = \App\Support\JamLayanan::ringkas();
+@endphp
+
 <body class="flex min-h-full flex-col antialiased">
 
 {{-- Lewati navigasi: wajib bagi pengguna papan tuts & pembaca layar (WCAG 2.4.1) --}}
@@ -118,98 +125,149 @@
 </a>
 
 {{--
-  Baris penanda resmi di atas kepala halaman.
+  ===========================================================================
+  KOP RESMI
 
-  Bukan hiasan: warga desa menerima tautan situs lewat WhatsApp, bercampur
+  Bidang hijau tua di puncak SETIAP halaman: lambang, nama instansi, dan
+  keadaan loket hari ini.
+
+  Bukan hiasan. Warga desa menerima tautan situs lewat WhatsApp, bercampur
   dengan tautan tiruan yang menjual "jasa pengurusan surat". Pernyataan bahwa
   ini situs resmi pemerintah desa harus terbaca pada pandangan pertama, di
-  SETIAP halaman, bukan hanya di beranda.
+  setiap halaman — dan sebuah kop berwarna lembaga mengatakannya lebih cepat
+  daripada satu baris teks kecil.
 
-  Tiga tautan di kanan adalah tindakan yang paling sering dicari dan sengaja
-  ada di luar menu: melacak surat, mengadu, dan masuk bagi petugas.
+  Keadaan loket menggantikan "cuaca" yang lazim di situs desa rujukan:
+  pengunjung situs desa hendak memutuskan apakah berangkat sekarang, dan
+  jawabannya bukan suhu udara.
+  ===========================================================================
 --}}
-<div class="bg-accent text-content-inverse">
-    <div class="mx-auto flex max-w-5xl items-center gap-3 px-4 py-1.5">
-        <p class="flex min-w-0 items-center gap-1.5 text-xs">
-            <svg class="size-3.5 shrink-0" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"
-                 aria-hidden="true">
-                <path d="M20 6 9 17l-5-5"/>
-            </svg>
-            <span class="truncate">
-                Situs resmi Pemerintah Desa {{ $village->name ?: 'Contoh' }}
+<div class="portal-dark portal-masthead">
+    <div class="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-3 px-4 py-4 sm:py-5">
+        <a href="{{ route('portal.beranda') }}" class="group flex min-w-0 items-center gap-3">
+            <span class="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-500 to-brand-700 ring-1 ring-gold-400/45 sm:size-12"
+                  aria-hidden="true">
+                <x-portal.lambang class="size-6 text-white" />
+                <span class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-gold-400 ring-2 ring-brand-900"></span>
             </span>
-        </p>
 
-        <nav class="ml-auto hidden shrink-0 items-center gap-3 text-xs sm:flex" aria-label="Tautan cepat">
-            <a href="{{ route('surat.lacak') }}" class="hover:underline">Lacak surat</a>
-            <span class="opacity-50" aria-hidden="true">&middot;</span>
-            <a href="{{ route('pengaduan.buat') }}" class="hover:underline">Pengaduan</a>
-            <span class="opacity-50" aria-hidden="true">&middot;</span>
-            <a href="{{ route('login') }}" class="hover:underline">Masuk</a>
+            <span class="min-w-0">
+                <span class="block truncate text-[0.625rem] font-semibold uppercase tracking-[0.18em] text-content-tertiary">
+                    Sistem Informasi Desa
+                </span>
+                <span class="block truncate text-lg font-semibold leading-tight tracking-tight text-content group-hover:underline sm:text-xl">
+                    Desa {{ $village->name ?: 'Contoh' }}
+                </span>
+                <span class="block truncate text-xs text-content-secondary">
+                    Kec. {{ $village->district }} &middot; Kab. {{ $village->regency }}
+                </span>
+            </span>
+        </a>
+
+        <div class="ml-auto flex items-center gap-3">
+            {{-- Keadaan loket: titik berdenyut hanya saat benar-benar buka,
+                 supaya gerakannya berarti sesuatu dan bukan hiasan tetap. --}}
+            <p class="hidden items-center gap-2.5 rounded-xl border border-line bg-surface/60 px-3.5 py-2 text-xs backdrop-blur sm:flex">
+                <span @class([
+                    'flex size-7 shrink-0 items-center justify-center rounded-lg',
+                    'bg-success-soft text-success' => $loket['sedangBuka'],
+                    'bg-surface-hover text-content-tertiary' => ! $loket['sedangBuka'],
+                ])>
+                    @if ($loket['sedangBuka'])
+                        <span class="pulse-dot"></span>
+                    @else
+                        <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                             stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true">
+                            <circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>
+                        </svg>
+                    @endif
+                </span>
+                <span>
+                    <span class="block font-semibold text-content">
+                        {{ $loket['sedangBuka'] ? 'Loket buka' : 'Loket tutup' }}
+                    </span>
+                    <span class="block text-content-secondary">{{ $ringkasLoket }}</span>
+                </span>
+            </p>
+        </div>
+
+        {{-- Tiga tautan yang paling sering dicari, sengaja di luar menu:
+             melacak surat, mengadu, dan masuk bagi petugas. --}}
+        <nav class="flex w-full items-center gap-3 overflow-hidden border-t border-line pt-3 text-xs text-content-secondary sm:w-auto sm:gap-4 sm:border-0 sm:pt-0"
+             aria-label="Tautan cepat">
+            <a href="{{ route('surat.lacak') }}" class="whitespace-nowrap hover:text-content hover:underline">Lacak surat</a>
+            <span class="opacity-40" aria-hidden="true">&middot;</span>
+            <a href="{{ route('pengaduan.buat') }}" class="whitespace-nowrap hover:text-content hover:underline">Pengaduan</a>
+            <span class="opacity-40" aria-hidden="true">&middot;</span>
+            {{--
+              Pengunjung yang sudah masuk tidak ditawari "Masuk" lagi: ia
+              ditawari jalan ke ruangannya sendiri. homeRoute() yang memilih
+              tujuannya — warga ke portal warga, petugas ke dasbor — supaya
+              aturan itu hidup di satu tempat saja (User::homeRoute).
+            --}}
+            @auth
+                <a href="{{ route(auth()->user()->homeRoute()) }}"
+                   class="whitespace-nowrap font-medium text-accent-text hover:underline">
+                    Akun saya ({{ \Illuminate\Support\Str::before(auth()->user()->name, ' ') }})
+                </a>
+            @else
+                <a href="{{ route('login') }}" class="whitespace-nowrap hover:text-content hover:underline">Masuk</a>
+            @endauth
+
+            {{-- Keadaan loket di ponsel: kartunya di kanan disembunyikan pada
+                 layar sempit, jadi kalimatnya ikut di baris ini. --}}
+            <span class="ml-auto truncate text-content-tertiary sm:hidden">{{ $ringkasLoket }}</span>
         </nav>
     </div>
 </div>
 
 {{--
-  Kepala halaman MELEKAT di puncak layar (sticky). Portal punya sembilan menu;
+  Baris menu MELEKAT di puncak layar (sticky). Portal punya sembilan menu;
   tanpa ini, pengunjung yang sudah menggulir sampai bawah halaman statistik
   harus menggulir kembali ke atas untuk pindah halaman.
 
-  `bg-surface/90` + blur: tetap terbaca di atas isi yang lewat di belakangnya,
-  dan bila peramban lama tidak mengenal backdrop-filter, yang terjadi hanyalah
-  latar sedikit tembus — bukan teks yang hilang.
+  Lambang kecil di kiri dibiarkan TANPA nama desa: namanya sudah terbaca di
+  kop tepat di atasnya, dan mengulangnya membuat dua baris yang mengatakan
+  hal sama. Begitu kop tergulir hilang, lambang inilah yang tersisa — cukup
+  untuk kembali ke beranda dengan satu ketukan.
 --}}
 <header class="sticky top-0 z-40 border-b border-line bg-surface/90 backdrop-blur">
-    <div class="mx-auto flex max-w-5xl items-center gap-3 px-4 py-3">
-        <a href="{{ route('portal.beranda') }}" class="group flex min-w-0 items-center gap-3">
-            {{--
-              Lambang desa: gradien hijau merek dengan titik emas di sudut.
-              Digambar CSS + SVG sebaris — portal tidak memuat paket ikon
-              maupun berkas gambar apa pun (NFR-PERF-04).
-            --}}
-            <span class="relative flex size-11 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-500 to-brand-700 shadow-card ring-1 ring-brand-700/20"
-                  aria-hidden="true">
-                <svg class="size-5.5 text-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                     fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                    <path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/>
-                    <path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>
-                </svg>
-                <span class="absolute -right-0.5 -top-0.5 size-2.5 rounded-full bg-gold-400 ring-2 ring-surface"></span>
-            </span>
-
-            <span class="min-w-0">
-                <span class="block truncate text-[15px] font-semibold leading-tight tracking-tight">
-                    Desa {{ $village->name ?: 'Contoh' }}
-                </span>
-                <span class="block truncate text-xs text-content-secondary">
-                    Kec. {{ $village->district }}, Kab. {{ $village->regency }}
-                </span>
-            </span>
+    <div class="mx-auto flex max-w-5xl items-center gap-2 px-4 py-2">
+        <a href="{{ route('portal.beranda') }}"
+           class="flex shrink-0 items-center gap-2 rounded-lg px-1.5 py-1.5 text-accent hover:bg-surface-hover">
+            <x-portal.lambang class="size-5" />
+            <span class="text-sm font-semibold lg:hidden">Desa {{ $village->name ?: 'Contoh' }}</span>
+            <span class="sr-only lg:not-sr-only lg:hidden">Beranda</span>
         </a>
 
-        <nav class="ml-auto hidden lg:block" aria-label="Navigasi utama">
+        <nav class="hidden min-w-0 lg:block" aria-label="Navigasi utama">
             <ul class="flex items-center gap-0.5">
                 @foreach ($menu as $item)
                     <li>
-                        {{-- Halaman aktif ditandai DUA kali: latar lembut dan
-                             garis di bawah. Warna saja tidak cukup (WCAG 1.4.1). --}}
+                        {{-- Halaman aktif ditandai DUA kali: pil penuh warna dan
+                             aria-current. Warna saja tidak cukup (WCAG 1.4.1). --}}
                         <a href="{{ route($item['route']) }}"
                            @class([
-                               'relative rounded-lg px-2.5 py-2 text-sm font-medium transition-colors',
-                               'bg-accent-soft text-accent-text' => request()->routeIs($item['route']),
-                               'text-content-secondary hover:bg-surface-hover hover:text-content' => ! request()->routeIs($item['route']),
+                               'block rounded-full px-3 py-2 text-sm font-medium transition-colors',
+                               'bg-accent text-content-inverse shadow-card' => request()->routeIs($item['route']),
+                               'text-content-secondary hover:bg-accent-soft hover:text-accent-text' => ! request()->routeIs($item['route']),
                            ])
                            @if (request()->routeIs($item['route'])) aria-current="page" @endif>
                             {{ $item['label'] }}
-                            @if (request()->routeIs($item['route']))
-                                <span class="absolute inset-x-2.5 -bottom-px h-0.5 rounded-full bg-accent" aria-hidden="true"></span>
-                            @endif
                         </a>
                     </li>
                 @endforeach
             </ul>
         </nav>
+
+        <a href="{{ auth()->check() ? route('warga.ajukan') : route('portal.layanan') }}"
+           class="ml-auto hidden items-center gap-1.5 rounded-full border border-line-strong px-3.5 py-2 text-sm font-medium text-accent-text transition-colors hover:bg-accent-soft lg:inline-flex">
+            Ajukan surat
+            <svg class="size-3.5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+                 stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+                <path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>
+            </svg>
+        </a>
 
         {{--
           Menu ponsel memakai <details>, bukan tombol ber-JavaScript.
@@ -217,12 +275,12 @@
           tetap hidup walau berkas JS gagal dimuat (docs/07 §7).
         --}}
         <details class="relative ml-auto lg:hidden">
-            <summary class="touch-target flex cursor-pointer list-none items-center justify-center rounded-lg border border-line px-3 text-content-secondary hover:bg-surface-hover">
-                <span class="sr-only">Buka menu</span>
-                <svg class="size-6" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
+            <summary class="touch-target flex cursor-pointer list-none items-center gap-2 rounded-full border border-line px-3 text-sm font-medium text-content-secondary hover:bg-surface-hover">
+                <svg class="size-5" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
                      stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
                     <path d="M4 6h16"/><path d="M4 12h16"/><path d="M4 18h16"/>
                 </svg>
+                Menu
             </summary>
             <nav class="absolute right-0 z-40 mt-2 w-60 rounded-xl border border-line bg-surface p-2 shadow-overlay"
                  aria-label="Navigasi utama">
@@ -232,9 +290,10 @@
                             <a href="{{ route($item['route']) }}"
                                @class([
                                    'touch-target flex items-center rounded-lg px-3 text-sm font-medium',
-                                   'bg-accent-soft text-accent-text' => request()->routeIs($item['route']),
+                                   'bg-accent text-content-inverse' => request()->routeIs($item['route']),
                                    'text-content-secondary hover:bg-surface-hover' => ! request()->routeIs($item['route']),
-                               ])>
+                               ])
+                               @if (request()->routeIs($item['route'])) aria-current="page" @endif>
                                 {{ $item['label'] }}
                             </a>
                         </li>
@@ -246,18 +305,27 @@
                             Lacak status surat
                         </a>
                     </li>
-                    <li>
-                        <a href="{{ route('daftar') }}"
-                           class="touch-target flex items-center rounded-lg px-3 text-sm font-medium text-content-secondary hover:bg-surface-hover">
-                            Daftar akun warga
-                        </a>
-                    </li>
-                    <li>
-                        <a href="{{ route('login') }}"
-                           class="touch-target flex items-center rounded-lg px-3 text-sm font-medium text-accent hover:bg-surface-hover">
-                            Masuk ke sistem
-                        </a>
-                    </li>
+                    @auth
+                        <li>
+                            <a href="{{ route(auth()->user()->homeRoute()) }}"
+                               class="touch-target flex items-center rounded-lg px-3 text-sm font-medium text-accent hover:bg-surface-hover">
+                                Akun saya
+                            </a>
+                        </li>
+                    @else
+                        <li>
+                            <a href="{{ route('daftar') }}"
+                               class="touch-target flex items-center rounded-lg px-3 text-sm font-medium text-content-secondary hover:bg-surface-hover">
+                                Daftar akun warga
+                            </a>
+                        </li>
+                        <li>
+                            <a href="{{ route('login') }}"
+                               class="touch-target flex items-center rounded-lg px-3 text-sm font-medium text-accent hover:bg-surface-hover">
+                                Masuk ke sistem
+                            </a>
+                        </li>
+                    @endauth
                 </ul>
             </nav>
         </details>
@@ -267,23 +335,18 @@
 <main id="isi" class="flex-1">
     @if ($heading)
         {{--
-          Kepala halaman dalam: bidang berlatar lembut dengan jejak jalan di
-          atas judul. Jejak jalan dipakai karena sebagian halaman portal
-          berada dua tingkat dalam (profil > pembagian wilayah, layanan >
-          satu jenis surat), dan tanpa itu satu-satunya jalan kembali adalah
-          tombol kembali peramban.
+          Kop halaman dalam: bidang gelap yang sama warnanya dengan kop resmi,
+          ditutup ombak. Jejak jalan dipakai karena sebagian halaman portal
+          berada dua tingkat dalam (profil > pembagian wilayah, layanan > satu
+          jenis surat), dan tanpa itu satu-satunya jalan kembali adalah tombol
+          kembali peramban.
         --}}
-        <div class="portal-band portal-weave border-b border-line">
+        <div class="portal-dark portal-stage portal-ripple">
             {{-- Cap air lambang desa: mengisi ruang kosong di kanan judul,
-                 beralfa 0,05 dan di luar alur bacaan (lihat .band-emblem). --}}
-            <svg class="band-emblem" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24" fill="none"
-                 stroke="currentColor" stroke-width="1.25" stroke-linecap="round" stroke-linejoin="round"
-                 aria-hidden="true">
-                <path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/>
-                <path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>
-            </svg>
+                 beralfa rendah dan di luar alur bacaan (lihat .band-emblem). --}}
+            <x-portal.lambang class="band-emblem" />
 
-            <div class="mx-auto max-w-5xl px-4 py-10 sm:py-14">
+            <div class="mx-auto max-w-5xl px-4 pb-14 pt-9 sm:pb-16 sm:pt-11">
                 <nav class="flex flex-wrap items-center gap-1.5 text-xs text-content-tertiary" aria-label="Jejak jalan">
                     <a href="{{ route('portal.beranda') }}" class="hover:text-accent hover:underline">Beranda</a>
                     <span aria-hidden="true">/</span>
@@ -294,13 +357,13 @@
                     <span class="truncate font-medium text-content-secondary" aria-current="page">{{ $title }}</span>
                 </nav>
 
-                <div class="mt-4 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
+                <div class="mt-5 flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
                     <div class="min-w-0">
                         @if ($eyebrow)
                             <p class="eyebrow mb-3">{{ $eyebrow }}</p>
                         @endif
 
-                        <h1 class="heading-rule text-2xl font-semibold leading-tight tracking-tight sm:text-[2rem]">{{ $heading }}</h1>
+                        <h1 class="heading-rule text-2xl font-semibold leading-tight tracking-tight sm:text-[2.125rem]">{{ $heading }}</h1>
 
                         @if ($lead)
                             <p class="mt-4 max-w-2xl leading-relaxed text-content-secondary">{{ $lead }}</p>
@@ -315,83 +378,89 @@
                     @endisset
                 </div>
             </div>
+
+            {{-- Ombak diwarnai latar halaman, bukan permukaan kartu: isi
+                 halaman dalam duduk di atas --background. --}}
+            <x-portal.ombak warna="background" />
         </div>
     @endif
 
     {{ $slot }}
 </main>
 
-<footer class="mt-16">
+<footer class="portal-dark portal-stage portal-ripple mt-16">
     {{-- Garis emas-hijau sebagai batas atas kaki halaman. --}}
     <div class="portal-rule-gold h-1" aria-hidden="true"></div>
 
-    <div class="border-b border-line bg-surface">
-        <div class="mx-auto grid max-w-5xl gap-8 px-4 py-12 sm:grid-cols-2 lg:grid-cols-4">
-            <div class="sm:col-span-2 lg:col-span-1">
-                <div class="flex items-center gap-2.5">
-                    <span class="flex size-9 shrink-0 items-center justify-center rounded-lg bg-linear-to-br from-brand-500 to-brand-700"
-                          aria-hidden="true">
-                        <svg class="size-4.5 text-white" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 24 24"
-                             fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
-                            <path d="M10 18v-7"/><path d="M11.12 2.198a2 2 0 0 1 1.76.006l7.866 3.847c.476.233.31.949-.22.949H3.474c-.53 0-.695-.716-.22-.949z"/>
-                            <path d="M14 18v-7"/><path d="M18 18v-7"/><path d="M3 22h18"/><path d="M6 18v-7"/>
-                        </svg>
-                    </span>
-                    <p class="font-semibold leading-tight">Pemerintah Desa<br>{{ $village->name }}</p>
-                </div>
+    <div class="mx-auto grid max-w-5xl gap-8 px-4 py-14 sm:grid-cols-2 lg:grid-cols-4">
+        <div class="sm:col-span-2 lg:col-span-1">
+            <div class="flex items-center gap-2.5">
+                <span class="flex size-10 shrink-0 items-center justify-center rounded-xl bg-linear-to-br from-brand-500 to-brand-700 ring-1 ring-gold-400/40"
+                      aria-hidden="true">
+                    <x-portal.lambang class="size-5 text-white" />
+                </span>
+                <p class="font-semibold leading-tight">Pemerintah Desa<br>{{ $village->name }}</p>
+            </div>
 
-                @if ($village->address)
-                    <p class="mt-4 text-sm text-content-secondary">{{ $village->address }}</p>
+            @if ($village->address)
+                <p class="mt-4 text-sm text-content-secondary">{{ $village->address }}</p>
+            @endif
+            <p class="text-sm text-content-secondary">
+                Kec. {{ $village->district }}, Kab. {{ $village->regency }}{{ $village->province ? ', '.$village->province : '' }}
+                {{ $village->postal_code }}
+            </p>
+
+            <p class="mt-4 text-sm text-content-secondary">
+                {{ $loket['sedangBuka'] ? 'Loket buka' : 'Loket tutup' }} &mdash; {{ $ringkasLoket }}
+            </p>
+        </div>
+
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Hubungi</p>
+            <ul class="mt-3 space-y-2 text-sm text-content-secondary">
+                @if ($village->phone)
+                    <li>Telepon: <a class="text-accent hover:underline" href="tel:{{ $village->phone }}">{{ $village->phone }}</a></li>
                 @endif
-                <p class="text-sm text-content-secondary">
-                    Kec. {{ $village->district }}, Kab. {{ $village->regency }}{{ $village->province ? ', '.$village->province : '' }}
-                    {{ $village->postal_code }}
-                </p>
-            </div>
+                @if ($village->email)
+                    <li class="break-words">Surel: <a class="text-accent hover:underline" href="mailto:{{ $village->email }}">{{ $village->email }}</a></li>
+                @endif
+                <li><a class="text-accent hover:underline" href="{{ route('portal.kontak') }}">Jam layanan &amp; lokasi kantor</a></li>
+            </ul>
+        </div>
 
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Hubungi</p>
-                <ul class="mt-3 space-y-2 text-sm text-content-secondary">
-                    @if ($village->phone)
-                        <li>Telepon: <a class="text-accent hover:underline" href="tel:{{ $village->phone }}">{{ $village->phone }}</a></li>
-                    @endif
-                    @if ($village->email)
-                        <li class="break-words">Surel: <a class="text-accent hover:underline" href="mailto:{{ $village->email }}">{{ $village->email }}</a></li>
-                    @endif
-                    <li><a class="text-accent hover:underline" href="{{ route('portal.kontak') }}">Jam layanan &amp; lokasi kantor</a></li>
-                </ul>
-            </div>
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Layanan mandiri</p>
+            {{--
+              Dua tautan ini sengaja ada di SETIAP halaman portal. Sebelum
+              portal dibangun, pelacakan status hanya dapat dibuka oleh yang
+              mengetahui URL-nya; menurut KEP-014 §5 halaman itu tetap hidup
+              sebagai "cek resi" tanpa login bahkan setelah akun warga ada,
+              jadi pintunya tidak boleh hilang dari halaman depan.
+            --}}
+            <ul class="mt-3 space-y-2 text-sm">
+                <li><a class="text-accent hover:underline" href="{{ route('portal.layanan') }}">Standar pelayanan surat</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('surat.lacak') }}">Lacak status pengajuan surat</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('pengaduan.buat') }}">Sampaikan pengaduan</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('daftar') }}">Daftar akun warga</a></li>
+            </ul>
+        </div>
 
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Layanan mandiri</p>
-                {{--
-                  Dua tautan ini sengaja ada di SETIAP halaman portal. Sebelum
-                  portal dibangun, pelacakan status hanya dapat dibuka oleh yang
-                  mengetahui URL-nya; menurut KEP-014 §5 halaman itu tetap hidup
-                  sebagai "cek resi" tanpa login bahkan setelah akun warga ada,
-                  jadi pintunya tidak boleh hilang dari halaman depan.
-                --}}
-                <ul class="mt-3 space-y-2 text-sm">
-                    <li><a class="text-accent hover:underline" href="{{ route('portal.layanan') }}">Standar pelayanan surat</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('surat.lacak') }}">Lacak status pengajuan surat</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('pengaduan.buat') }}">Sampaikan pengaduan</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('daftar') }}">Daftar akun warga</a></li>
-                </ul>
-            </div>
-
-            <div>
-                <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Informasi desa</p>
-                <ul class="mt-3 space-y-2 text-sm">
-                    <li><a class="text-accent hover:underline" href="{{ route('portal.profil') }}">Profil desa</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('portal.pemerintahan') }}">Perangkat desa</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('portal.statistik') }}">Statistik penduduk</a></li>
-                    <li><a class="text-accent hover:underline" href="{{ route('login') }}">Masuk ke sistem (petugas)</a></li>
-                </ul>
-            </div>
+        <div>
+            <p class="text-xs font-semibold uppercase tracking-wider text-content-tertiary">Informasi desa</p>
+            <ul class="mt-3 space-y-2 text-sm">
+                <li><a class="text-accent hover:underline" href="{{ route('portal.profil') }}">Profil desa</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('portal.pemerintahan') }}">Perangkat desa</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('portal.statistik') }}">Statistik penduduk</a></li>
+                {{-- Kebijakan privasi di SETIAP halaman, bukan hanya di halaman
+                     yang meminta data: hak "mengetahui" (UU PDP, docs/08 §2)
+                     tidak boleh menuntut warga mencari-cari dulu. --}}
+                <li><a class="text-accent hover:underline" href="{{ route('portal.privasi') }}">Kebijakan privasi</a></li>
+                <li><a class="text-accent hover:underline" href="{{ route('login') }}">Masuk ke sistem (petugas)</a></li>
+            </ul>
         </div>
     </div>
 
-    <div class="bg-surface-sunken">
+    <div class="border-t border-line">
         <div class="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-2 px-4 py-5 text-xs text-content-tertiary">
             <p>
                 &copy; {{ \App\Support\VillageTime::now()->year }} Pemerintah Desa {{ $village->name }}.

@@ -33,17 +33,38 @@
  * selamanya — kesalahan yang tidak terlihat di mesin pengembang, karena di
  * sana cache-nya selalu baru.
  */
-const VERSI = 'sid-v1';
+const VERSI = 'sid-v2';
 
 const CACHE_ASET = `${VERSI}-aset`;
 const CACHE_SHELL = `${VERSI}-shell`;
 
 const HALAMAN_LURING = '/luring';
 
-/** Berkas yang boleh di-cache saat dipakai: nama ber-hash, isinya kekal. */
+/**
+ * Berkas yang isinya KEKAL: namanya memuat hash, jadi isi yang berbeda selalu
+ * datang dengan URL yang berbeda. Hanya berkas semacam ini yang aman disajikan
+ * dari cache tanpa pernah menengok jaringan lagi.
+ */
 function asetKekal(url) {
-    return url.pathname.startsWith('/build/assets/')
-        || url.pathname.startsWith('/ikon/')
+    return url.pathname.startsWith('/build/assets/');
+}
+
+/**
+ * Ikon: boleh di-cache, TETAPI TIDAK KEKAL.
+ *
+ * Nama berkasnya tetap (`/ikon/icon-192.png`) sementara isinya berganti setiap
+ * kali lambang desa berubah. Dahulu keduanya disamakan dengan aset ber-hash,
+ * dan akibatnya terbukti: lambang desa sudah berganti dari gedung berpilar
+ * hijau menjadi balai desa biru, tetapi perangkat yang pernah membuka portal
+ * tetap menampilkan yang hijau — tanpa batas waktu, karena cache-nya tidak
+ * pernah ditengok ulang dan hanya dibuang bila VERSI di atas dinaikkan.
+ *
+ * Menaikkan VERSI memang membereskannya, tetapi itu menuntut orang yang
+ * mengganti ikon INGAT untuk menyentuh berkas ini juga. Yang di bawah tidak
+ * menuntut apa pun diingat.
+ */
+function asetBerubah(url) {
+    return url.pathname.startsWith('/ikon/')
         || url.pathname === '/favicon.ico';
 }
 
@@ -101,6 +122,41 @@ self.addEventListener('fetch', (event) => {
                         { status: 503, headers: { 'Content-Type': 'text/plain; charset=UTF-8' } },
                     ),
                 ),
+            ),
+        );
+
+        return;
+    }
+
+    /*
+     * Ikon: SAJIKAN DARI CACHE, LALU PERBARUI DI BELAKANG LAYAR
+     * (stale-while-revalidate).
+     *
+     * Halaman tetap tampil seketika seperti sebelumnya, dan ikon yang berubah
+     * sampai ke perangkat pada pembukaan BERIKUTNYA — satu kali tertinggal,
+     * bukan selamanya. Pilihan ini disengaja: menunggu jaringan demi ikon yang
+     * benar akan memperlambat setiap pemuatan halaman di jaringan desa, demi
+     * sesuatu yang berganti beberapa tahun sekali.
+     */
+    if (asetBerubah(url)) {
+        event.respondWith(
+            caches.open(CACHE_ASET).then((cache) =>
+                cache.match(request).then((tersimpan) => {
+                    const segar = fetch(request)
+                        .then((jawaban) => {
+                            if (jawaban.ok && jawaban.status === 200) {
+                                cache.put(request, jawaban.clone());
+                            }
+
+                            return jawaban;
+                        })
+                        /* Luring: yang tersimpan sudah cukup. Bila tidak ada
+                           satu pun salinan, biarkan kegagalannya apa adanya —
+                           ikon yang hilang tidak merusak halaman. */
+                        .catch(() => tersimpan);
+
+                    return tersimpan ?? segar;
+                }),
             ),
         );
 

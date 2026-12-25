@@ -170,9 +170,14 @@ final class PortalService
      */
     public function latestForHome(int $limit = 3): Collection
     {
+        /*
+         * KETIGA jenis, agenda termasuk — blok ini berjudul "Kabar Desa" dan
+         * menjanjikan "berita, pengumuman, dan agenda terbaru". Menyaring
+         * agenda di sini membuat kegiatan desa tidak pernah sampai ke halaman
+         * depan, satu-satunya halaman yang dibuka sebagian besar warga.
+         */
         return Post::query()
             ->published()
-            ->whereIn('type', [Post::TYPE_BERITA, Post::TYPE_PENGUMUMAN])
             ->orderByDesc('published_at')
             ->limit($limit)
             ->get();

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { Head, Link } from '@inertiajs/vue3'
-import { ShieldCheck, ShieldX, CircleAlert, Landmark } from '@lucide/vue'
+import { ShieldCheck, ShieldX, CircleAlert } from '@lucide/vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import { usePageData } from '@/composables/usePage'
 
 defineProps<{
@@ -35,7 +36,7 @@ const { village } = usePageData()
         <main class="mx-auto max-w-lg">
             <header class="mb-6 text-center">
                 <span class="mx-auto mb-3 flex size-12 items-center justify-center rounded-xl bg-accent">
-                    <Landmark class="size-6 text-content-inverse" aria-hidden="true" />
+                    <LambangDesa class="size-6 text-content-inverse" />
                 </span>
                 <h1 class="text-xl font-semibold">Verifikasi Keaslian Surat</h1>
                 <p class="mt-1 text-sm text-content-secondary">

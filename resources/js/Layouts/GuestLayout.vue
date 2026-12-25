@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { Landmark, Sun, Moon } from '@lucide/vue'
+import { Sun, Moon } from '@lucide/vue'
+import LambangDesa from '@/Components/LambangDesa.vue'
 import { usePageData } from '@/composables/usePage'
 import { useTheme } from '@/composables/useTheme'
 import FlashMessages from '@/Components/FlashMessages.vue'
@@ -28,7 +29,7 @@ const { theme, toggle } = useTheme()
         <main class="flex flex-1 flex-col items-center justify-center px-4 py-10">
             <div class="mb-7 text-center animate-rise">
                 <span class="mx-auto mb-3 flex size-14 items-center justify-center rounded-2xl bg-accent">
-                    <Landmark class="size-7 text-content-inverse" aria-hidden="true" />
+                    <LambangDesa class="size-7 text-content-inverse" />
                 </span>
                 <h1 class="text-xl font-semibold">Desa {{ village.name }}</h1>
                 <p class="mt-0.5 text-sm text-content-tertiary">

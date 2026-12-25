@@ -44,7 +44,12 @@ createInertiaApp({
     },
 
     progress: {
-        color: '#1B5E3F',
+        /*
+         * Ditulis tetap, bukan dibaca dari token CSS: bar ini disuntikkan
+         * Inertia sebelum lapisan gaya sempat dihitung. Nilainya harus
+         * mengikuti --color-brand-600 di resources/css/app.css secara manual.
+         */
+        color: '#0E4C85',
         // 250ms: cukup lama agar navigasi cepat tidak memunculkan kedipan bar,
         // cukup singkat agar pengguna tahu sistem sedang bekerja.
         delay: 250,

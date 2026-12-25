@@ -2,7 +2,13 @@
 @php
     $gratis = (float) $jenis->fee <= 0;
     $biaya = $gratis ? 'Gratis' : 'Rp '.number_format((float) $jenis->fee, 0, ',', '.');
-    $wajib = collect($jenis->requirements)->filter(fn ($s) => $s['required'] ?? true)->count();
+    /*
+     * Hanya syarat yang MASIH diminta: baris nonaktif tetap tersimpan agar
+     * berkas lama tidak berpindah syarat, tetapi warga tidak perlu
+     * menyiapkan dokumen yang tidak diminta lagi.
+     */
+    $syaratAktif = collect($jenis->activeRequirements())->values();
+    $wajib = $syaratAktif->filter(fn ($s) => $s['required'] ?? true)->count();
 @endphp
 
 <x-portal.layout title="{{ $jenis->name }}"
@@ -35,7 +41,7 @@
             @foreach ([
                 ['Lama penyelesaian', $jenis->sla_days.' hari kerja', false],
                 ['Biaya', $biaya, $gratis],
-                ['Dokumen syarat', count($jenis->requirements).' dokumen', false],
+                ['Dokumen syarat', $syaratAktif->count().' dokumen', false],
                 ['Tahap pemeriksaan', $jenis->stepCount().' tahap', false],
             ] as [$label, $nilai, $hijau])
                 <div class="card p-4">
@@ -52,24 +58,24 @@
                 <section class="panel panel-accent" aria-labelledby="judul-syarat">
                     <div class="panel-head">
                         <h2 id="judul-syarat" class="panel-title">Syarat yang harus disiapkan</h2>
-                        @if ($jenis->requirements !== [])
+                        @if ($syaratAktif->isNotEmpty())
                             <span class="badge badge-neutral ml-auto tabular">
                                 {{ $wajib }} wajib
-                                @if ($wajib < count($jenis->requirements))
-                                    &middot; {{ count($jenis->requirements) - $wajib }} bila ada
+                                @if ($wajib < $syaratAktif->count())
+                                    &middot; {{ $syaratAktif->count() - $wajib }} bila ada
                                 @endif
                             </span>
                         @endif
                     </div>
 
                     <div class="panel-body">
-                        @if ($jenis->requirements === [])
+                        @if ($syaratAktif->isEmpty())
                             <p class="text-content-secondary">
                                 Tidak ada dokumen syarat yang ditetapkan untuk surat ini.
                             </p>
                         @else
                             <ul class="divide-y divide-line">
-                                @foreach ($jenis->requirements as $syarat)
+                                @foreach ($syaratAktif as $syarat)
                                     @php $perlu = $syarat['required'] ?? true; @endphp
                                     <li class="flex items-start gap-3 py-3 first:pt-0 last:pb-0">
                                         <span class="mt-0.5 flex size-6 shrink-0 items-center justify-center rounded-md {{ $perlu ? 'bg-accent-soft text-accent-text' : 'bg-surface-sunken text-content-tertiary' }}"

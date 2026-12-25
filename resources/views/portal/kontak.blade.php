@@ -1,75 +1,23 @@
 {{-- Kontak & jam layanan — docs/07 §2.1. --}}
 @php
     /*
-     * SATU sumber jam layanan untuk tabel DAN untuk penanda "buka sekarang".
-     *
-     * Sebelumnya jam layanan hanya berupa tiga baris teks di tabel. Menambahkan
-     * penandanya sebagai teks kedua berarti dua tempat harus diubah bersama
-     * ketika desa mengubah jam layanannya — dan yang terlupakan adalah yang
-     * dibaca warga sebagai janji.
-     *
-     * MASIH DI BERKAS TAMPILAN, belum dapat diubah petugas dari panel.
-     * Disebutkan terang-terangan supaya tidak terlupakan: begitu modul
-     * pengaturan desa menerima kolom jam layanan, larik di bawah harus pindah
-     * ke sana — jam layanan yang salah di situs resmi membuat warga datang ke
-     * kantor yang tutup.
-     *
-     * Kuncinya hari ISO (1 = Senin). Jam ditulis sebagai menit sejak tengah
-     * malam supaya pembandingannya tidak bergantung penguraian teks.
+     * Jam layanan dan keadaan loket datang dari App\Support\JamLayanan —
+     * sumber yang sama dengan penanda "Loket buka" di kop setiap halaman
+     * portal. Sebelumnya jadwalnya tertulis di berkas ini saja; sejak kop
+     * ikut menyatakannya, dua salinan jadwal berarti suatu hari halaman ini
+     * dan kop di atasnya saling membantah.
      */
-    $jadwal = [
-        1 => ['buka' => 8 * 60, 'tutup' => 15 * 60],
-        2 => ['buka' => 8 * 60, 'tutup' => 15 * 60],
-        3 => ['buka' => 8 * 60, 'tutup' => 15 * 60],
-        4 => ['buka' => 8 * 60, 'tutup' => 15 * 60],
-        5 => ['buka' => 8 * 60, 'tutup' => 11 * 60],
-        6 => null,
-        7 => null,
-    ];
+    $jadwal = \App\Support\JamLayanan::JADWAL;
+    $namaHari = \App\Support\JamLayanan::NAMA_HARI;
+    $jam = fn (int $menit): string => \App\Support\JamLayanan::jam($menit);
 
-    $namaHari = [1 => 'Senin', 2 => 'Selasa', 3 => 'Rabu', 4 => 'Kamis', 5 => 'Jumat', 6 => 'Sabtu', 7 => 'Minggu'];
-
-    $jam = fn (int $menit): string => sprintf('%02d.%02d', intdiv($menit, 60), $menit % 60);
-
-    /*
-     * Jam dinding KANTOR DESA, bukan jam peladen maupun jam peramban
-     * pengunjung (KEP-010). Penanda "buka sekarang" yang dihitung dari UTC
-     * akan menyatakan kantor desa tutup pada pukul sembilan pagi.
-     */
-    $sekarang = \App\Support\VillageTime::now();
-    $hariIni = (int) $sekarang->isoWeekday();
-    $menitIni = (int) $sekarang->format('G') * 60 + (int) $sekarang->format('i');
-
-    $jadwalHariIni = $jadwal[$hariIni] ?? null;
-    $sedangBuka = $jadwalHariIni !== null
-        && $menitIni >= $jadwalHariIni['buka']
-        && $menitIni < $jadwalHariIni['tutup'];
-
-    /*
-     * Hari buka berikutnya — dicari dari larik yang sama, maksimal tujuh
-     * langkah, DIMULAI DARI HARI INI. Memulainya dari besok membuat halaman
-     * yang dibuka pukul enam pagi Jumat menyatakan kantor buka hari Senin,
-     * padahal ia buka dua jam lagi.
-     */
-    $hariBerikut = null;
-    $bukaHariIni = false;
-    for ($i = 0; $i < 7; $i++) {
-        $kandidat = ($hariIni - 1 + $i) % 7 + 1;
-        $jadwalKandidat = $jadwal[$kandidat] ?? null;
-
-        if ($jadwalKandidat === null) {
-            continue;
-        }
-
-        /* Hari ini hanya dihitung bila jam bukanya belum lewat. */
-        if ($i === 0 && $menitIni >= $jadwalKandidat['buka']) {
-            continue;
-        }
-
-        $hariBerikut = $kandidat;
-        $bukaHariIni = $i === 0;
-        break;
-    }
+    [
+        'hariIni' => $hariIni,
+        'jadwalHariIni' => $jadwalHariIni,
+        'sedangBuka' => $sedangBuka,
+        'hariBerikut' => $hariBerikut,
+        'bukaHariIni' => $bukaHariIni,
+    ] = \App\Support\JamLayanan::keadaan();
 
     /* Tiga baris tabel: hari yang berjam sama digabung supaya tetap terbaca. */
     $barisJadwal = [

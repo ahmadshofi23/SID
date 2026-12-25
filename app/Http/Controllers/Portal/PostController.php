@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Portal;
 use App\Http\Controllers\Controller;
 use App\Models\Post;
 use App\Services\Portal\PostService;
+use App\Support\Sql;
 use App\Support\VillageTime;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -50,7 +51,7 @@ final class PostController extends Controller
              * tulisan lama. Layar ini adalah daftar pekerjaan petugas; yang
              * sudah terbit berbulan-bulan lalu bukan lagi pekerjaan.
              */
-            ->orderByRaw("FIELD(status, 'draft', 'terbit', 'arsip')")
+            ->orderByRaw(Sql::orderByValues('status', ['draft', 'terbit', 'arsip']))
             ->orderByDesc('updated_at')
             ->paginate(20)
             ->withQueryString();
@@ -97,7 +98,13 @@ final class PostController extends Controller
 
         $post = $posts->create($data, $request->user()?->id, $request->file('cover'));
 
-        return to_route('portal-konten.edit', $post->id)
+        /*
+         * Kembali ke DAFTAR, bukan bertahan di formulir ubah. Menulis satu
+         * tulisan adalah satu pekerjaan yang selesai; petugas yang tetap
+         * melihat formulir terisi tidak punya tanda bahwa ia boleh beranjak,
+         * dan beberapa menekan "Simpan" dua kali karenanya.
+         */
+        return to_route('portal-konten.index')
             ->with('status', Post::TYPE_LABELS[$post->type].' "'.$post->title.'" tersimpan.');
     }
 
@@ -128,7 +135,10 @@ final class PostController extends Controller
             $request->boolean('hapus_sampul'),
         );
 
-        return back()->with('status', 'Perubahan tersimpan.');
+        // Seragam dengan store(): menyimpan berarti pekerjaan selesai, dan
+        // petugas kembali ke daftar — bukan menatap formulir yang sama.
+        return to_route('portal-konten.index')
+            ->with('status', 'Perubahan pada "'.$post->title.'" tersimpan.');
     }
 
     public function destroy(string $id, Request $request, PostService $posts): RedirectResponse
