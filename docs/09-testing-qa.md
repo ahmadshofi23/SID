@@ -143,6 +143,15 @@ Dijalankan pada: Chrome desktop, Chrome Android (375 px), Safari iOS.
 > dimatikan orang). Ketiganya berjalan di **ketiga target di atas** — 9 jalan
 > uji, ±3,5 menit.
 >
+> **Alur yang sama juga memeriksa saran keamanan paket npm** (job terpisah
+> `audit-npm`, `npm audit --audit-level=high`). Ia sengaja TIDAK di `ci.yml`:
+> saran keamanan terbit tanpa bertanya kapan, kerap pada paket yang bukan milik
+> kita dan kadang tanpa perbaikan yang tersedia — gerbang push yang merah karena
+> hal itu akan dilewati orang dengan `--force`, dan kebiasaan itu lalu dipakai
+> untuk melewati kegagalan uji yang sungguhan. Paket PHP lain perkaranya:
+> `composer audit` memeriksa paket yang **ikut terpasang di produksi**, jadi ia
+> memang gerbang di `ci.yml`.
+>
 > **Playwright, bukan Laravel Dusk:** Dusk hanya mengemudikan ChromeDriver,
 > sehingga dua dari tiga target di atas di luar jangkauannya sejak awal.
 >

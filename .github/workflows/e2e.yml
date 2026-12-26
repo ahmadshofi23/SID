@@ -11,6 +11,11 @@ name: E2E
 # Yang menjaga setiap push tetap ci.yml (Pint, PHPStan, vue-tsc, 727 uji
 # PHPUnit). Uji E2E menjawab pertanyaan lain: apakah alur kritis masih utuh
 # ketika seluruh bagian dipasang bersama di peramban sungguhan.
+#
+# Di alur ini ada job KEDUA yang tidak ada hubungannya dengan peramban:
+# pemeriksaan saran keamanan paket npm. Alasannya sama — ia tidak layak jadi
+# gerbang push (lihat keterangan pada job itu sendiri), tetapi layak diperiksa
+# tiap malam.
 on:
   schedule:
     # 19.00 UTC = 02.00 WIB — sesudah hari kerja desa berakhir, sehingga
@@ -142,8 +147,46 @@ jobs:
 
       - name: Simpan jejak kegagalan
         if: failure()
-        uses: actions/upload-artifact@v4
+        uses: actions/upload-artifact@v6
         with:
           name: jejak-e2e
           path: storage/e2e/hasil
           retention-days: 7
+
+  audit-npm:
+    name: Saran Keamanan Paket npm
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+
+    # SENGAJA JOB TERPISAH, bukan satu langkah di dalam job E2E. Kalau digabung,
+    # saran keamanan yang muncul pagi itu akan menggagalkan job yang sama dengan
+    # uji alur kritis, dan dua pertanyaan yang sama sekali berbeda — "apakah
+    # alurnya masih utuh" dan "apakah ada paket rentan" — jadi satu lampu merah
+    # yang tidak bisa dibaca tanpa membuka log.
+    #
+    # DAN SENGAJA TIDAK DI ci.yml. Saran keamanan muncul tanpa bertanya kapan:
+    # ia bisa terbit di tengah hari rilis, pada paket yang bukan milik kita,
+    # tanpa perbaikan yang tersedia. Gerbang push yang merah karena hal itu
+    # adalah gerbang yang akan dilewati orang dengan --force, dan sekali
+    # kebiasaan itu terbentuk ia juga akan dipakai untuk melewati kegagalan uji
+    # yang sungguhan. Di sini ia cukup mengabarkan, bukan menghalangi.
+    #
+    # Paket PHP sudah dijaga `composer audit` di ci.yml — itu memang pantas jadi
+    # gerbang: ia memeriksa paket yang IKUT TERPASANG DI PRODUKSI.
+    steps:
+      - uses: actions/checkout@v5
+
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+
+      - name: Periksa saran keamanan
+        # --audit-level=high: hanya high & critical yang menggagalkan. Saran
+        # low/moderate pada rantai dependensi pembangun (build chain) nyaris
+        # selalu ada dan tidak pernah mencapai produksi — semuanya tetap
+        # tercetak di log, hanya tidak dijadikan kegagalan.
+        #
+        # Tanpa `npm ci`: `npm audit` membaca package-lock.json dan bertanya ke
+        # registry; node_modules tidak diperlukan.
+        run: npm audit --audit-level=high
